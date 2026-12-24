@@ -120,7 +120,7 @@ RaceWorld._physics_process
 | 셰이더·머티리얼 | StandardMaterial3D PBR 중심 | 15종 이내 | 셰이더 2종은 선택형(미사용) |
 | 물리 바디 | Phase 0 0개 → Phase 2 ≤ 30 RigidBody | 0 | Jolt |
 | 오브젝트 노드 | ≤ 400 | ≈ 220 | 트래픽은 풀링(종류별 4~6대) |
-| APK 크기 | ≤ 45 MB | ≈ 30 MB 예상 | assets 37 MB(압축 전), ETC2/ASTC 재압축으로 감소 |
+| APK 크기 | Release ≤ 45 MB | **Debug 실측 66 MB**(68,958,837 B, 2026-12-25 CI 빌드) | Debug 템플릿(디버그 런타임) 포함치. Release 템플릿 + ASTC 재압축으로 감소 목표 |
 
 계측 방법: 에디터 디버거의 모니터(렌더/드로우 콜·프리미티브·비디오 메모리) 또는 `Engine.get_frames_per_second()`, Android `adb shell dumpsys gfxinfo`. Phase 4 에서 실기기 프로파일링으로 확정한다.
 
@@ -138,7 +138,8 @@ RaceWorld._physics_process
 
 ## 7. 알려진 한계 (Phase 0)
 
-- Godot CLI 가 개발 환경에 없어 런타임 실행 검증은 못 했다(정적 파싱·경로·API 검토만). 첫 APK 빌드에서 확인할 항목은 `docs/ROADMAP.md` Phase 1 체크리스트.
+- 개발 환경에 Godot CLI 가 없어 정적 파싱(gdtoolkit)·경로·API 검토로 확인했고, CI(`barichello/godot-ci:4.4`)에서 `--import`·headless 스모크 테스트(타이틀·주행 씬을 실제로 로드, SCRIPT ERROR 없음)·`--export-debug` 로 첫 APK(66 MB) 빌드까지 성공했다(2026-12-25). 실기기 렌더·터치·소리는 Phase 1 체크리스트에서 확인한다.
+- CI 첫 빌드에서 잡힌 Godot 4.4 기본 오류: `round()`(Variant 반환)를 `:=` 로 추론하던 곳 → `roundf()` 로 수정. 4.4 는 `inference_on_variant` 경고를 오류로 취급한다.
 - Kenney 차량의 앞뒤 방향(모델 기본 -Z 가정)은 Phase 1 첫 실행에서 스크린샷으로 확인 필요(반대면 `vehicle_factory.gd` 에서 180° 회전 한 줄).
 - 한글 폰트: Godot 4 시스템 폰트 폴백(Android Noto Sans CJK)에 의존. 대비가 필요하면 OFL 한글 폰트를 `assets/ui/fonts/` 에 번들(Phase 1).
 - 소리: BGM 은 아직 없음(보이스만 연결). 효과음 뱅크는 Phase 1.

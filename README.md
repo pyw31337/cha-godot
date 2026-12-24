@@ -5,7 +5,7 @@
 
 - **비용 $0**: Godot 4(MIT) + CC0 에셋(Kenney · Poly Haven · ambientCG · Quaternius)만 사용합니다. 상용 게임·타사 저작권 리소스는 복제하지 않습니다.
 - **대상 기기**: Galaxy Z Fold 2(펼침 ≈5:4 · 접힘 ≈20:9) / Galaxy Tab S7(16:10) / 일반 안드로이드 폰(20:9). 세 기기 모두 Snapdragon 865+ · Adreno 650 · 120Hz.
-- **현재 상태**: **Phase 0 — 플레이어블 골격**. 타이틀 → 난이도 선택 → 5차선 해안도로 주행(차선 이동·점프·터보·아슬아슬 콤보·연료) → 게임오버 → 공유 리더보드 제출까지 코드가 들어 있고, 첫 APK 는 GitHub Actions(`docs/workflows/build-android.yml`)로 빌드합니다.
+- **현재 상태**: **Phase 0 — 플레이어블 골격 + 첫 APK 빌드 성공**(2026-12-25). 타이틀 → 난이도 선택 → 5차선 해안도로 주행(차선 이동·점프·터보·아슬아슬 콤보·연료) → 게임오버 → 공유 리더보드 제출까지 코드가 들어 있고, GitHub Actions 가 `cha-godot-debug.apk`(66 MB, arm64-v8a)를 만들어 **Release [v0.1.0-phase0](https://github.com/pyw31337/cha-godot/releases/tag/v0.1.0-phase0)** 에 첨부했습니다. 실기기 설치·플레이는 Phase 1 첫 항목입니다.
 - **Godot 버전**: 4.4 (`barichello/godot-ci:4.4` 이미지와 짝). Mobile/Vulkan 렌더러, `arm64-v8a`, MSAA 3D 2x.
 
 ## 실행
@@ -25,12 +25,13 @@ godot --headless --path . --export-debug "Android Debug" build/cha-godot-debug.a
 
 ### GitHub Actions 로 무료 APK 빌드
 
-`docs/workflows/build-android.yml` 을 저장소의 `.github/workflows/build-android.yml` 로 한 번 올려 두면
+워크플로는 이미 `.github/workflows/build-android.yml` 에 들어 있고(사본 `docs/workflows/build-android.yml`),
 main 푸시·태그(`v*`)·수동 실행마다 `barichello/godot-ci:4.4` 컨테이너에서 Android Debug APK 를 만들어
 Actions 아티팩트(태그 푸시면 GitHub Release)에 붙입니다. 공개 저장소라 Actions 분은 무료입니다.
+워크플로에는 `godot --headless --import` → 타이틀·주행 씬 headless 스모크 테스트(SCRIPT ERROR 검출) → `--export-debug` 순서가 들어갑니다.
 Release 서명 APK 는 저장소 Secrets 에 `ANDROID_KEYSTORE_BASE64` · `ANDROID_KEYSTORE_USER` · `ANDROID_KEYSTORE_PASSWORD` 를 넣으면 자동으로 함께 빌드됩니다.
 
-> Pickle 의 GitHub App 토큰에는 `workflows` 쓰기 권한이 없어 `.github/workflows/*.yml` 푸시가 거부될 수 있습니다. 그래서 워크플로 원본은 `docs/workflows/build-android.yml` 에 두었습니다.
+> Pickle 의 GitHub App 토큰에는 `workflows` 쓰기 권한이 없어 `.github/workflows/*.yml` 푸시가 거부됩니다(실제로 거부됨). 그래서 워크플로 변경은 GitHub 웹 업로드로 반영하며, 원본 사본을 `docs/workflows/build-android.yml` 에 둡니다.
 
 ## 폴더 구조
 

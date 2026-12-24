@@ -13,14 +13,14 @@
 - ✅ 리더보드 클라이언트(라이브 `cha-leaderboard.pyw213.workers.dev` + 로컬 JSON 폴백)
 - ✅ 난이도 4종·7단계 콤보 외침·콤보 분위기(0→7)·PBR 도로/HDRI 3밴드·트래픽 풀링·아슬아슬 판정·점프/터보/램프
 - ✅ Android CI 워크플로 원본 `docs/workflows/build-android.yml`
-- ⬜ **첫 APK 빌드**(GitHub Actions 워크플로 파일을 `.github/workflows/` 에 올려 1회 실행)
+- ✅ **첫 APK 빌드 성공**(2026-12-25, Actions run `51665721220`): `cha-godot-debug.apk` 66 MB(arm64-v8a) · Release [`v0.1.0-phase0`](https://github.com/pyw31337/cha-godot/releases/tag/v0.1.0-phase0) 첨부 · headless 스모크 테스트로 타이틀·주행 씬 로드 무오류 확인
 
 ### Phase 1 — 핵심 주행·GV80급 PBR·도로/환경·보이스·리더보드 첫 APK
 
 목표: **손에 쥐고 달릴 수 있는 첫 APK**. Phase 0 골격을 실기기에서 검증·연마한다.
 
-1. **CI 첫 빌드 · 실기기 설치**
-   - `.github/workflows/build-android.yml` 추가(권한 문제 시 GitHub 웹에서 파일 생성) → Actions 실행 → 아티팩트 APK 다운로드 → Fold2·Tab S7 에 설치(`adb install -r`).
+1. **실기기 설치 · 첫 실행 검증** (CI 빌드는 Phase 0 에서 완료)
+   - 다운로드한 `cha-godot-debug.apk` 를 Fold2·Tab S7 에 설치(`adb install -r`) 또는 Releases 에서 받기.
    - 첫 실행 체크: 타이틀 한글 표시 · 레이아웃 5:4/16:10/20:9 · 차량 진행 방향 · HDRI 로드 · 트래픽 판정 · 리더보드 GET/POST · 소리.
 2. **GV80급 PBR 모델**
    - Kenney `suv-luxury` 를 베이스로 바퀴(wheel-racing) 분리·회전, 두 줄 테일램프·제네시스 엠블럼·듀얼 머플러·5스포크 휠 디테일(기존 웹 v2 사진 5장 기반 모델링 사양 이식).
