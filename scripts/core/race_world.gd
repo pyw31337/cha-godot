@@ -568,7 +568,7 @@ func _on_near_miss(actor: Dictionary, tightness: float) -> void:
 	elif kind == "sport" or kind == "police" or kind == "ambulance":
 		base = 180.0
 	var mult := FEVER_SCORE_MULT if fever else 1.0
-	var pts := round((base + tightness * 120.0) * (1.0 + float(combo - 1) * 0.5) * mult)
+	var pts := roundf((base + tightness * 120.0) * (1.0 + float(combo - 1) * 0.5) * mult)
 	points += pts
 	_show_callout(Difficulty.combo_name(combo), 1.15 if level >= 5 else 0.95)
 	fx.add_shake(minf(0.55, 0.08 + float(level) * 0.03))
