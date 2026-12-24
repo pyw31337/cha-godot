@@ -56,6 +56,18 @@ jobs:
       - name: Import project (build .godot import cache)
         run: godot --headless --path . --import
 
+      # 스크립트 오류를 먼저 검거: 타이틀·주행 씬을 headless 로 잠깐 돌려 SCRIPT ERROR 가 있으면 실패
+      - name: Headless smoke test (title + race scenes)
+        run: |
+          godot --headless --path . --quit-after 90 > /tmp/smoke_title.log 2>&1 || true
+          godot --headless --path . res://scenes/race.tscn --quit-after 240 > /tmp/smoke_race.log 2>&1 || true
+          tail -n 15 /tmp/smoke_title.log
+          tail -n 15 /tmp/smoke_race.log
+          if grep -nE "SCRIPT ERROR|Failed to load script|Parse Error|Invalid access" /tmp/smoke_title.log /tmp/smoke_race.log; then
+            echo "::error::Script errors found in headless smoke test"
+            exit 1
+          fi
+
       - name: Build Android Debug APK
         run: |
           mkdir -p build
