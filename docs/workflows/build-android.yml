@@ -1,13 +1,13 @@
 name: Build Android APK
 
 # 박서준 차차차 Godot 4 — 무료 GitHub Actions Android 빌드
-# 사용법: 이 파일을 저장소의 .github/workflows/build-android.yml 로 복사한 뒤
-#   - main 에 푸시하거나, Actions 탭에서 "Build Android APK" → Run workflow 를 누른다.
+# 사용법: main 푸시·v* 태그 푸시·Actions 탭 수동 실행(Run workflow)에서 APK 를 만든다.
 #   - v* 태그를 푸시하면 APK 가 GitHub Release 에도 첨부된다.
 # 서명 Release APK(선택): 저장소 Secrets 에
 #   ANDROID_KEYSTORE_BASE64 (jks/keystore 를 base64 한 문자열)
 #   ANDROID_KEYSTORE_USER / ANDROID_KEYSTORE_PASSWORD
 # 를 넣으면 자동으로 함께 빌드한다. (Godot 4.2+ 가 읽는 GODOT_ANDROID_KEYSTORE_RELEASE_* 환경변수 사용)
+# 주의: GitHub Actions 는 step 의 if 조건에서 secrets 를 못 쓴다 → job env 로 올려 env 로 판정한다.
 
 on:
   push:
@@ -30,6 +30,10 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: barichello/godot-ci:4.4
+    env:
+      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_USR: ${{ secrets.ANDROID_KEYSTORE_USER }}
+      ANDROID_KEYSTORE_PSW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -50,19 +54,15 @@ jobs:
           ls -lh build
 
       - name: Decode release keystore (optional)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_USER: ${{ secrets.ANDROID_KEYSTORE_USER }}
-          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        if: env.ANDROID_KEYSTORE_B64 != ''
         run: |
-          base64 -d <<< "$KEYSTORE_B64" > /tmp/release.keystore
+          printf '%s' "$ANDROID_KEYSTORE_B64" | base64 -d > /tmp/release.keystore
           echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=/tmp/release.keystore" >> "$GITHUB_ENV"
-          echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=$KEYSTORE_USER" >> "$GITHUB_ENV"
-          echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$KEYSTORE_PASS" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=$ANDROID_KEYSTORE_USR" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$ANDROID_KEYSTORE_PSW" >> "$GITHUB_ENV"
 
       - name: Build Android Release APK (optional)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        if: env.ANDROID_KEYSTORE_B64 != ''
         run: |
           godot --headless --path . --verbose --export-release "Android Release" build/cha-godot-release.apk
           ls -lh build
