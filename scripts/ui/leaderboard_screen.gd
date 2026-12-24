@@ -46,7 +46,7 @@ func _build() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 20)
 	column.add_child(header)
-	var title := UiTheme.make_label("리더보드", 54, UiTheme.TEXT_LIGHT, 12)
+	var title := UiTheme.make_label("리더보드", 56, Color(1.0, 0.86, 0.3), 10)
 	header.add_child(title)
 	_status = UiTheme.make_label("불러오는 중...", 24, UiTheme.ACCENT_ALT)
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -56,7 +56,7 @@ func _build() -> void:
 	var nick := UiTheme.make_label("내 닉네임: %s" % String(SettingsStore.get_value("nickname", "박서준")), 24, UiTheme.TEXT_LIGHT)
 	column.add_child(nick)
 
-	var panel := UiTheme.make_panel(UiTheme.PANEL_LIGHT, 26, 18)
+	var panel := UiTheme.make_sliced_panel(true, 22)
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(panel)
 
@@ -86,7 +86,7 @@ func _refresh() -> void:
 		return
 	_loading = true
 	_refresh_btn.disabled = true
-	_status.text = "불러오는 중..."
+	_status.text = "불러오는 중..."  # noqa
 	var result: Dictionary = await _client.load_board(ROW_LIMIT)
 	_loading = false
 	_refresh_btn.disabled = false

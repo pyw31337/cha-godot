@@ -24,6 +24,12 @@ func _unhandled_input(event: InputEvent) -> void:
 func _build() -> void:
 	var bg := ColorRect.new()
 	bg.color = UiTheme.BG
+	var glow := ColorRect.new()
+	glow.color = Color(0.12, 0.22, 0.45, 0.35)
+	glow.anchor_right = 1.0
+	glow.anchor_top = 0.0
+	glow.anchor_bottom = 0.22
+	add_child(glow)
 	UiTheme.full_rect(bg)
 	add_child(bg)
 
@@ -39,7 +45,7 @@ func _build() -> void:
 	column.add_theme_constant_override("separation", 12)
 	margin.add_child(column)
 
-	column.add_child(UiTheme.make_label("설정", 60, UiTheme.TEXT_LIGHT, 12))
+	column.add_child(UiTheme.make_label("설정", 60, Color(1.0, 0.86, 0.3), 10))
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -68,7 +74,12 @@ func _build() -> void:
 	_nickname_edit = LineEdit.new()
 	_nickname_edit.max_length = 12
 	_nickname_edit.custom_minimum_size = Vector2(320, 68)
-	_nickname_edit.add_theme_font_size_override("font_size", 30)
+	_nickname_edit.add_theme_font_override("font", UiTheme.font("bold"))
+	_nickname_edit.add_theme_font_size_override("font_size", 28)
+	_nickname_edit.add_theme_color_override("font_color", UiTheme.TEXT_DARK)
+	_nickname_edit.add_theme_color_override("font_placeholder_color", Color(0.4, 0.42, 0.5))
+	_nickname_edit.add_theme_stylebox_override("normal", _line_edit_box(Color(0.98, 0.985, 1.0, 0.96)))
+	_nickname_edit.add_theme_stylebox_override("focus", _line_edit_box(Color(1.0, 0.97, 0.85, 1.0)))
 	_nickname_edit.text_submitted.connect(_on_nickname_submitted)
 	_nickname_edit.focus_exited.connect(_on_nickname_commit)
 	nick_row.add_child(_nickname_edit)
@@ -90,10 +101,21 @@ func _build() -> void:
 	buttons.add_child(back_btn)
 
 
+func _line_edit_box(bg: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.set_corner_radius_all(18)
+	sb.set_border_width_all(4)
+	sb.border_color = UiTheme.INK
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	return sb
+
+
 func _make_row(title: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 20)
-	var label := UiTheme.make_label(title, 28, UiTheme.TEXT_LIGHT)
+	var label := UiTheme.make_label(title, 28, UiTheme.TEXT_LIGHT, 5, "bold")
 	label.custom_minimum_size = Vector2(340, 0)
 	row.add_child(label)
 	return row
@@ -164,7 +186,7 @@ func _sync_controls() -> void:
 			btn.text = "%d FPS" % int(SettingsStore.get_value("max_fps", 60))
 		elif key == "difficulty":
 			var id := String(SettingsStore.get_value("difficulty", "normal"))
-			btn.text = "%s %s" % [String(Difficulty.EMOJIS.get(id, "🏁")), Difficulty.label_of(id)]
+			btn.text = Difficulty.label_of(id)
 	if _nickname_edit != null and not _nickname_edit.has_focus():
 		_nickname_edit.text = String(SettingsStore.get_value("nickname", "박서준"))
 

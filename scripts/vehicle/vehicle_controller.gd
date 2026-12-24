@@ -54,6 +54,7 @@ var _steer_yaw: float = 0.0
 var _pitch: float = 0.0
 var _visual: Node3D
 var _was_stunned: bool = false
+var _wheel_angle: float = 0.0
 
 
 func _ready() -> void:
@@ -94,6 +95,7 @@ func reset() -> void:
 	_steer_yaw = 0.0
 	_pitch = 0.0
 	_was_stunned = false
+	_wheel_angle = 0.0
 	active = true
 	_apply_transform()
 
@@ -240,6 +242,7 @@ func _step(delta: float) -> void:
 		fuel_depleted.emit()
 
 	distance += speed * delta
+	_wheel_angle += speed * delta / VehicleFactory.WHEEL_RADIUS
 	_apply_transform(delta)
 
 
@@ -250,3 +253,4 @@ func _apply_transform(delta: float = 0.0) -> void:
 	_pitch = lerpf(_pitch, pitch_target, 1.0 - exp(-12.0 * delta)) if delta > 0.0 else pitch_target
 	if _visual != null:
 		_visual.rotation.x = _pitch
+		VehicleFactory.spin_wheels(_visual, _wheel_angle)

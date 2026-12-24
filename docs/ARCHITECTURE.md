@@ -31,7 +31,7 @@
 ## 2. 씬 구조
 
 ```
-scenes/title.tscn        Control  ─ scripts/ui/title_screen.gd     타이틀·난이도 선택·최고 기록
+scenes/title.tscn        Node3D   ─ scripts/ui/title_screen.gd     타이틀: 실시간 3D 쇼케이스 + 로고·난이도·달려라! (v0.2.0)
 scenes/race.tscn         Node3D   ─ scripts/core/race_world.gd     주행 월드 전체를 코드로 조립
 scenes/hud.tscn          CanvasLayer ─ scripts/ui/hud.gd            HUD + 터치 버튼 + 오버레이
 scenes/settings.tscn     Control  ─ scripts/ui/settings_screen.gd  볼륨·표시·난이도·닉네임
@@ -144,3 +144,15 @@ RaceWorld._physics_process
 - 한글 폰트: Godot 4 시스템 폰트 폴백(Android Noto Sans CJK)에 의존. 대비가 필요하면 OFL 한글 폰트를 `assets/ui/fonts/` 에 번들(Phase 1).
 - 소리: BGM 은 아직 없음(보이스만 연결). 효과음 뱅크는 Phase 1.
 - 탱크·스포츠카 변신·대포·미션이 없음(Phase 2·3).
+
+
+## v0.2.0 (2026-12-25) 구조 변경
+
+- `scripts/core/race_stage.gd` (`class_name RaceStage`) 신설 — 도로·보도·바다(ocean.gdshader)·가드레일(MultiMesh 140)·가로등(12)·스카이라인(2열)·해변 소품·야자수 12·콘을 조립하고 `scroll(total)` 로 흐르게 한다. 타이틀 쇼케이스도 같은 무대를 쓴다.
+- `scripts/ui/title_screen.gd` 가 `Node3D` 로 변경 — `scenes/title.tscn` 루트도 Node3D. 노을 HDRI·ACES·Glow 환경, 히어로 SUV, 트래픽 4대, 궤도 카메라, CanvasLayer UI.
+- `scripts/vehicle/vehicle_factory.gd` — tevy GLB 로더 + 재질 오버라이드(펄 화이트 클리어코트·틴트 유리·LED) + 두 줄 LED 스트립 + 헤드램프 스팟 + 바퀴 회전(`spin_wheels`). `vehicle_controller.gd` 가 매 물리 프레임 바퀴를 돌린다.
+- `scripts/traffic/traffic_spawner.gd` — 트래픽 6종(해치백·왜건·택시·배달밴·경찰차·픽업), 최대 10대, 점프대는 절차 셰브론 램프(`shaders/ramp_chevron.gdshader`).
+- `scripts/audio/audio_bus_manager.gd` — BGM 2트랙 루프 + `play_bgm_track` / `set_fever` 크로스페이드.
+- `scripts/ui/ui_theme.gd` — Jua·나눔고딕 내장 폰트, 커스텀 아이콘 버튼(`make_icon_button`), 글래스 필(`make_pill_button`), 세그먼트 게이지(`make_segment_bar`).
+- `tools/` (export 제외) — `verify_v020.gd`(수치 검수 → docs/verification-v0.2.0.json), `screenshot_runner.gd`(헤드리스 렌더 캡처).
+- 예산(v0.2.0 실측): 무대 219,877 tris + SUV 44,484 + 트래픽 ≤10대(≤154k) → 최대 ~419k, 통상 ~330k. 정적 서피스 109, 소품 노드 195+가드레일 MultiMesh 1.

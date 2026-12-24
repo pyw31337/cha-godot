@@ -39,9 +39,18 @@ const COMBO_GRADE_SPEC := [
 	{"grade": 7, "file": "res://assets/audio/combo/combo-7-hyper.mp3", "text": "하이퍼차!", "rate": 1.25, "gain": 1.26, "echo": 0.4, "presence_db": 8.8},
 ]
 
+## v0.2.0: 고품질 BGM 2곡(주행·피버) — 루프 재생 + 피버 전환 크로스페이드.
+const BGM_RACE_PATH := "res://assets/audio/bgm/bgm-race.mp3"
+const BGM_FEVER_PATH := "res://assets/audio/bgm/bgm-fever.mp3"
+const BGM_FADE_SEC := 1.0
+
 var _settings: Dictionary = {}
 var _stream_cache: Dictionary = {}
-var _bgm_player: AudioStreamPlayer
+var _bgm_players: Array[AudioStreamPlayer] = []
+var _bgm_active: int = -1
+var _bgm_track: String = ""
+var _bgm_fever_active: bool = false
+var _bgm_tween: Tween
 var _sfx_players: Array[AudioStreamPlayer] = []
 var _voice_player: AudioStreamPlayer
 var _combo_player: AudioStreamPlayer
@@ -162,18 +171,87 @@ func play_sfx_stream(stream: AudioStream, volume_db: float = 0.0, pitch: float =
 	player.play()
 
 
-func play_bgm(stream: AudioStream) -> void:
-	if stream == null or _bgm_player == null:
+## 주행("race") 또는 피버("fever") BGM 트랙을 루프 재생한다. 이미 그 트랙이면 유지.
+func play_bgm_track(track: String = "race") -> void:
+	var want := track if track in ["race", "fever"] else "race"
+	_bgm_fever_active = want == "fever"
+	if _bgm_players.is_empty():
+		_ensure_players()
+	if _bgm_track == want and _bgm_active >= 0 and _bgm_players[_bgm_active].playing:
 		return
-	_bgm_player.stream = stream
-	_bgm_player.bus = BUS_BGM
-	if not _bgm_player.playing:
-		_bgm_player.play()
+	var path := BGM_FEVER_PATH if want == "fever" else BGM_RACE_PATH
+	var stream := _load_bgm_stream(path)
+	if stream == null:
+		return
+	var next := 0
+	if _bgm_active >= 0:
+		next = (_bgm_active + 1) % _bgm_players.size()
+	var old: AudioStreamPlayer = _bgm_players[_bgm_active] if _bgm_active >= 0 else null
+	var np: AudioStreamPlayer = _bgm_players[next]
+	np.stream = stream
+	np.bus = BUS_BGM
+	np.volume_db = -60.0
+	np.play()
+	if _bgm_tween != null and _bgm_tween.is_valid():
+		_bgm_tween.kill()
+	_bgm_tween = create_tween().set_parallel(true)
+	_bgm_tween.tween_property(np, "volume_db", 0.0, BGM_FADE_SEC).set_trans(Tween.TRANS_SINE)
+	if old != null and old != np:
+		_bgm_tween.tween_property(old, "volume_db", -60.0, BGM_FADE_SEC).set_trans(Tween.TRANS_SINE)
+		_bgm_tween.chain().tween_callback(old.stop)
+	_bgm_active = next
+	_bgm_track = want
 
 
-func stop_bgm() -> void:
-	if _bgm_player != null:
-		_bgm_player.stop()
+## 피버 진입/이탈 — 주행 BGM ↔ 피버 BGM 크로스페이드.
+func set_fever(active: bool) -> void:
+	if active:
+		if _bgm_track != "fever":
+			play_bgm_track("fever")
+	elif _bgm_track == "fever":
+		play_bgm_track("race")
+
+
+func stop_bgm(fade: bool = true) -> void:
+	_bgm_track = ""
+	_bgm_fever_active = false
+	if _bgm_tween != null and _bgm_tween.is_valid():
+		_bgm_tween.kill()
+	if not fade:
+		for p in _bgm_players:
+			p.stop()
+			p.volume_db = -60.0
+		_bgm_active = -1
+		return
+	_bgm_tween = create_tween().set_parallel(true)
+	for p in _bgm_players:
+		_bgm_tween.tween_property(p, "volume_db", -60.0, BGM_FADE_SEC * 0.6).set_trans(Tween.TRANS_SINE)
+	_bgm_tween.chain().tween_callback(_stop_all_bgm)
+	_bgm_active = -1
+
+
+func _stop_all_bgm() -> void:
+	for p in _bgm_players:
+		p.stop()
+
+
+func bgm_track() -> String:
+	return _bgm_track
+
+
+func play_bgm(stream: AudioStream) -> void:
+	if stream == null:
+		return
+	if _bgm_players.is_empty():
+		_ensure_players()
+	var p: AudioStreamPlayer = _bgm_players[0]
+	p.stream = stream
+	p.bus = BUS_BGM
+	p.volume_db = 0.0
+	if not p.playing:
+		p.play()
+	_bgm_active = 0
+	_bgm_track = "custom"
 
 
 func get_combo_voice_log() -> Array[Dictionary]:
@@ -215,10 +293,13 @@ func _ensure_buses() -> void:
 
 
 func _ensure_players() -> void:
-	if _bgm_player == null:
-		_bgm_player = AudioStreamPlayer.new()
-		_bgm_player.name = "BgmPlayer"
-		add_child(_bgm_player)
+	if _bgm_players.is_empty():
+		for i in 2:
+			var bp := AudioStreamPlayer.new()
+			bp.name = "BgmPlayer%d" % i
+			bp.volume_db = -60.0
+			add_child(bp)
+			_bgm_players.append(bp)
 	if _voice_player == null:
 		_voice_player = AudioStreamPlayer.new()
 		_voice_player.name = "VoicePlayer"
@@ -242,6 +323,20 @@ func _set_bus(bus_name: String, linear_volume: float, enabled: bool, master_mute
 	var v := clampf(linear_volume, 0.0, 1.0)
 	AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(v, 0.0001)))
 	AudioServer.set_bus_mute(idx, master_muted or not enabled)
+
+
+func _load_bgm_stream(path: String) -> AudioStream:
+	if _stream_cache.has(path + "#loop"):
+		return _stream_cache[path + "#loop"]
+	var res := _load_stream(path)
+	if res == null:
+		return null
+	if res is AudioStreamMP3:
+		(res as AudioStreamMP3).loop = true
+	elif res is AudioStreamOggVorbis:
+		(res as AudioStreamOggVorbis).loop = true
+	_stream_cache[path + "#loop"] = res
+	return res
 
 
 func _load_stream(path: String) -> AudioStream:

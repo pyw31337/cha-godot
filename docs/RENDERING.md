@@ -1,71 +1,44 @@
-# 렌더링 방침 — PBR 고퀄 + 선명한 림라이트/그레이딩
+# 렌더링 방침 — v0.2.0 고폴리 PBR · ACES · Glow
 
 ## 1. 파이프라인 한 장 요약
 
 | 층 | 선택 | 설정 위치 |
 |---|---|---|
 | 렌더러 | Mobile / Vulkan, MSAA 3D 2x, debanding on, anisotropic 2x | `project.godot [rendering]` |
-| 톤맵 | Filmic (`TONE_MAPPER_FILMIC`), contrast 1.08 · saturation 1.12 | `race_world.gd:_build_environment` |
-| 하늘 | `PanoramaSkyMaterial` + Poly Haven HDRI 1K(HDR) 3밴드(낮→노을→야경) | `ComboAtmosphere` |
-| 주광 | `DirectionalLight3D` 1개, 2분할 그림자(110 m), 에너지·색은 단계 보간 | `race_world.gd`, `ComboAtmosphere` |
-| 재질 | `StandardMaterial3D` PBR(알베도 sRGB + OpenGL 노멀 + ARM ORM + roughness GREEN) | `race_world.gd:_make_pbr_material` |
-| 안개 | `Environment.fog_enabled`(깊이 안개, sky_affect 0.35) — 거리 안개가 원거리 스폰을 가린다 | `ComboAtmosphere._apply` |
-| 글로우 | `glow_enabled`, additive, 단계 6+ 에서 intensity 0.25→1.15 | `ComboAtmosphere._apply` |
-| 림라이트/카툰(선택) | `shaders/toon_rim_optional.gdshader` — 4단 셀 음영 + 프레넬 림 | Phase 1 차체 적용 검토 |
-| 네온 레일(선택) | `shaders/neon_rail.gdshader` — 스크롤 스트라이프 발광 | Phase 2 제로의 영역 |
+| 톤맵 | **ACES Filmic** (`TONE_MAPPER_ACES`), 노출 1.0(주행) / 0.96(타이틀), contrast 1.12~1.14 · saturation 1.16~1.2 | `race_world.gd:_build_environment`, `title_screen.gd:_build_world` |
+| 하늘 | `PanoramaSkyMaterial` + Poly Haven HDRI 1K, radiance 128 · `PROCESS_MODE_INCREMENTAL`, `background_energy_multiplier` 0.95(낮) / 0.42(노을) / 0.62(야경) | `ComboAtmosphere`, `title_screen.gd` |
+| 주변광·반사 | `ambient_light_source = AMBIENT_SOURCE_SKY`, `reflected_light_source = REFLECTION_SOURCE_SKY` — 하늘 HDRI 가 주변광과 차체 클리어코트 반사를 만든다 | `race_world.gd`, `title_screen.gd` |
+| 주광 | `DirectionalLight3D`(그림자 2분할·110m·blur 1.4) — 낮 1.55 · 노을 0.95 · 야경 0.4 | `ComboAtmosphere._apply` |
+| 안개 | 깊이 안개(지수), 낮 0.0011 → 야경 0.012, `fog_sky_affect 0.12`, `fog_aerial_perspective 0.3` — **과노출 화이트아웃 제거** | `ComboAtmosphere` |
+| Glow/Bloom | additive, `glow_hdr_threshold 0.95`, `glow_hdr_scale 2.0`, intensity 0.55→1.35, bloom 0.06→0.25 | `RaceWorld`, `ComboAtmosphere` |
+| 재질 | `StandardMaterial3D` PBR(알베도 sRGB + OpenGL 노멀 + ARM ORM) + 차체 clearcoat`(1.0/0.03)` | `race_stage.gd:_make_pbr_material`, `vehicle_factory.gd:_tuned_material` |
+| 바다 | `shaders/ocean.gdshader` — 해석적 파도 노멀 + 프레넬 하늘 반사, 스페큘러 0.65 | 왼쪽 해변 |
+| 발광 | 차량 램프(LED 8스트립 + 램프 재질 energy 6~9), 건물 창문·네온·간판·가로등(단계별 ×0.75→×2.6) | `vehicle_factory.gd`, `RaceStage.set_emissive_boost` |
 
-## 2. PBR 재질 규칙
+## 2. 차량 재질 규칙 (`vehicle_factory.gd`)
 
-- Poly Haven 1K 세트는 `_diffuse_1k.jpg`(sRGB), `_nor_gl_1k.jpg`(OpenGL, Godot 기본), `_arm_1k.jpg`(R=AO·G=Roughness·B=Metal)로 구성한다.
-  ```gdscript
-  mat.albedo_texture = diff
-  mat.normal_enabled = true; mat.normal_texture = nor
-  mat.ao_enabled = true; mat.ao_texture = arm; mat.ao_texture_channel = TEXTURE_CHANNEL_RED
-  mat.roughness_texture = arm; mat.roughness_texture_channel = TEXTURE_CHANNEL_GREEN   # 기본은 RED 이므로 반드시 GREEN
-  ```
-- UV 타일: 도로 8 m · 보도 4 m · 모래 10 m 당 1회(`uv1_scale`). 스크롤은 `uv1_offset.y = fposmod(distance / tile, 1.0)` — 별도 셰이더 없이 이동감을 낸다.
-- 텍스처 필터: `TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC`. 도로처럼 기울어 보이는 면의 반짝임을 줄인다.
-- 색: 낮에는 HDRI 빛을 살리고, Stage 4+ 에서는 팔레트 색(`Difficulty.stage_palette`)을 안개·주광·주변광에 섞어 "색이 물드는" 느낌을 낸다.
-- 차체: Phase 1 에서 `clearcoat_enabled`(Godot 4.4 StandardMaterial3D)와 금속·유리 재질, Kenney `wheel-*` 분리 회전을 추가한다.
+- **`paint`**: 펄 화이트 `(0.93, 0.945, 0.965)` · `metallic 0.35` · `roughness 0.14` · `clearcoat_enabled` · `clearcoat 1.0` · `clearcoat_roughness 0.03` (HDRI 반사).
+- 트래픽 차량은 원래 색을 유지하되 `metallic ≥ 0.5`, `roughness 0.12~0.24`, `clearcoat 0.9` 로 반사 보강.
+- **`glass*`**: `(0.016, 0.024, 0.038)` α 0.82 · `metallic 0.25` · `roughness 0.04` · clearcoat 1.0 — 어두운 틴트 유리(임포터가 `KHR_materials_transmission` 을 옮기지 않아 코드에서 설정).
+- `light_front*` → 발광 `(0.82,0.92,1.0)` energy 7.5(히어로)/3.5, `light_rear*`·`lamp_red*` → `(1.0,0.07,0.04)` energy 6.0/3.2.
+- **히어로 두 줄 LED**: 프론트 좌우 각 2줄(총 4) + 리어 풀폭 2줄 + 코너 수직 2 = 8 스트립, 발광 energy 9/8. 헤드램프 `SpotLight3D` 2개(28m, 30°, energy 3.2).
+- 바퀴는 `wheel_FL/FR/RL/RR` 노드를 차체 가로축으로 회전(`VehicleFactory.spin_wheels`), 타이틀 쇼케이스에서도 회전.
 
 ## 3. 콤보 단계와 환경 보간 (`ComboAtmosphere`)
 
-원본 웹 v4 의 `darkMix = clamp((combo-2)/4)`, `zeroMix = clamp((combo-4)/2)`, `stage = min(7, combo)` 를 그대로 보간한다(지수 평활 `1-exp(-2.4·Δt)`).
+`darkMix = clamp((combo-2)/4)`, `zeroMix = clamp((combo-4)/2)`, `stage = min(7, combo)` 지수 평활(2.4).
 
-| stage | 팔레트 | HDRI | 주변광 에너지 | 안개 밀도 | 레일 불투명도 | 연출 |
-|---:|---|---|---:|---:|---:|---|
-| 0 | COAST `#7fdcff` | 낮 (`syferfontein_18d_clear_puresky`) | 0.85 | 0.0025 | 0 | 맑은 해안 |
-| 1~2 | 차차차·기똥차 (라임) | 낮 | 0.85→0.78 | ↑ | 0.6 | 옅은 색 물듦 |
-| 3 | 기가차 (전기 시안) | **노을** (`belfast_sunset_puresky`) | 0.70 | ~0.006 | 0.72 | 노을·불꽃 시작 |
-| 4 | 슈퍼차 (바이올렛/마젠타) | 노을 | 0.55 | 0.01 | 0.84 | 비네트(Phase 2) |
-| 5 | 메가차 (골드/앰버) | 노을 | 0.45 | 0.012 | 0.92 | 매드맥스 프레임(Phase 2) |
-| 6~7 | 울트라차·하이퍼차 (크림슨) | **야경** (`rooftop_night`) | **0.18** | 0.035 | 1.0 | **제로의 영역** — 어둠 집중, 글로우 최대, 네온 레일 |
+| stage | HDRI | 주변광 에너지 | 안개 밀도 | 노출 | Glow | 발광 부스트 |
+|---:|---|---:|---:|---:|---:|---:|
+| 0 | 낮 `syferfontein_18d_clear_puresky` | 0.45 | 0.0011 | 1.00 | 0.55 | ×0.75 |
+| 3 | 노을 `belfast_sunset_puresky` | ~0.42 | ~0.004 | ~0.97 | ~0.9 | ×1.5 |
+| 6~7 | 야경 `rooftop_night` | 0.16 | 0.012 | 1.05 | 1.35 | ×2.6 |
 
-- 레일: 도로 양 끝 `BoxMesh(0.22×2.6×260)` + `BLEND_MODE_ADD` 발광. stage 1+ 부터 보이고 불투명도·발광이 단계와 함께 오른다. Phase 2 에서 HUD 스크롤 워터마크(`Difficulty.stage_rail_text`)와 `neon_rail.gdshader` 로 교체.
-- HDRI 교체는 밴드 경계(3, 6)에서만 일어나며 `ResourceLoader.exists` 로 없으면 경고 후 이전 하늘을 유지한다.
+- 네온 레일: 도로 외측 ±9.225m, 0.18×2.1×260m, `BLEND_MODE_ADD`, stage 1+ 표시(불투명도 0.45→1.0, 발광 0.35→2.2).
+- 타이틀 화면: 노을 HDRI 고정, 노출 0.96, Glow 0.72, 발광 부스트 ×1.6, 히어로 앞쪽 소프트 필 `OmniLight3D`(2.4, 15m)로 역광에서도 펄 화이트가 살도록.
 
-## 4. 안개와 페이드인/아웃 · 리사이클
+## 4. 검수 방법 (로컬)
 
-- 트래픽은 `z = -170 m` 에서 등장한다. 카메라(≈ z+9.6, far 420) 기준 180 m 앞이고, 낮 안개 밀도 0.0025(가시거리 수백 m)에서도 Stage 가 올라가면 더 짙어진다. 등장 지점이 시야 안쪽 깊숙하므로 **뿅 하고 나타나는 느낌이 없다**.
-- 리사이클은 `z > +18 m` — 카메라(z≈9.6) **뒤로 완전히 지나간 뒤**다. 그 순간 노드는 풀로 돌아가고 화면에서 보이지 않는다.
-- 페이드가 더 필요하면 Phase 1 에서 (a) 등장 0.4초 알파/스케일 페이드, (b) `visibility_range_end` + 거리 페이드, (c) 셰이더 디졸브 중 선택한다. 현재는 (0) 하드 컷 — 안개가 가려 주는 상태.
-- 램프 등 소품도 같은 스크롤·랩 규칙(`ROAD_LENGTH + 20 m`)으로 카메라 뒤에서 앞으로 되돌린다.
-
-## 5. 성능 규칙 (모바일)
-
-1. **드로우 콜**: 반복 소품(가드레일 44·가로등 12·야자수 20·빌딩 14)은 Phase 1 에서 MultiMesh 또는 병합 메시로 묶는다(현재 개별 인스턴스).
-2. **히어로 PBR 모델 주의**: Poly Haven `concrete_road_barrier` 60.9k tris, `street_lamp_01` 30.6k tris — 반복 금지, 각 1개(합계 91k tris). 반복 위치는 Kenney 저폴리(68·340 tris) 사용.
-3. **그림자**: `DirectionalLight3D` 2분할·110 m·2048. 꼭 필요한 차량·도로 소품만 `cast_shadow ON`(도로·대시·레일은 OFF).
-4. **MSAA 2x** 고정. 저사양에서는 Phase 4 에서 0x 옵션 추가 가능.
-5. **텍스처**: 1K 기본, ETC2/ASTC 임포트. 2K 는 Phase 4 태블릿 옵션 검토.
-6. **글로우**: 단일 해상도(환경 기본), 과도한 bloom 금지.
-
-## 6. 선택 셰이더
-
-- `shaders/toon_rim_optional.gdshader`
-  - `fragment()`: 알베도·러프니스, 프레넬 `RIM`, `RIM_TINT`, 약한 `EMISSION` 림.
-  - `light()`: `floor(ndl×4+0.5)/4` 4단 셀 음영 + 고정 스페큘러.
-  - 사용처: 차체에 "선명한 림라이트·카툰 색감"을 얹을 때 `material_override` 로 교체. 기본 파이프라인은 StandardMaterial3D(PBR)이라 없어도 게임은 동일하게 동작한다.
-- `shaders/neon_rail.gdshader`
-  - `unshaded, blend_add, depth_draw_never, fog_disabled`. UV.y 사인 밴드 + TIME 펄스, `color_a/b` 는 단계 팔레트로 구동.
-  - 사용처: Phase 2 제로의 영역 레일.
+- 헤드리스: `godot --headless --path . --quit-after 90`(타이틀) / `res://scenes/race.tscn --quit-after 240` → SCRIPT ERROR 없음(CI 스모크와 동일).
+- 수치 검증: `godot --headless --path . --script res://tools/verify_v020.gd` → `docs/verification-v0.2.0.json`(모델별 tris/AABB, 가드레일 140섹션 회전·정렬, 무대 트라이앵글, 자산 존재).
+- 렌더 스크린샷: 헤드리스 Wayland(cage headless + Mesa llvmpipe) + `tools/screenshot_runner.gd`. 소프트웨어 Vulkan(Mobile) 렌더링은 되지만 **뷰포트 읽기(`get_image`)에서 lavapipe 가 SIGBUS 로 죽어** 스크린샷은 OpenGL Compatibility(llvmpipe) 로 찍었습니다. 따라서 clearcoat 반사·HDR 글로우 문턱 등 Mobile 전용 특징은 스크린샷에 일부만 반영됩니다.

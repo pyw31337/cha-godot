@@ -8,7 +8,7 @@ config_version=5
 
 config/name="박서준 차차차"
 config/description="박서준을 위한 3D 해안도로 레이싱 — Godot 4 Android 네이티브 에디션"
-config/version="0.1.0"
+config/version="0.2.0"
 run/main_scene="res://scenes/title.tscn"
 config/features=PackedStringArray("4.4", "Mobile")
 boot_splash/show_image=false

@@ -4,6 +4,7 @@ extends Node3D
 ## 차량은 z = SPAWN_Z 에서 등장해 플레이어(z=0) 쪽으로 다가오고,
 ## z = RECYCLE_Z 를 완전히 통과하면 풀로 돌아가 재사용된다(화면 밖 완전 통과 후 리사이클).
 ## 아슬아슬 판정·충돌 폭은 pyw31337/cha src/game/sim.ts 의 considerGraze 와 동일 식.
+## v0.2.0: 트래픽 6종 모두 tevy.dev 고폴리 CC0 차량(LOD1, 8.8k~15.4k tris). 점프대는 절차 셰브론 램프.
 
 signal actor_near_miss(actor: Dictionary, tightness: float)
 signal actor_crashed(actor: Dictionary)
@@ -13,20 +14,20 @@ const LANE_WIDTH := 2.45
 const LANE_VALUES := [-2, -1, 0, 1, 2]
 const SPAWN_Z := -170.0
 const RECYCLE_Z := 18.0
-const MAX_ACTORS := 18
+const MAX_ACTORS := 10
 const GRAZE_WINDOW_SCALE := 0.95
 const RAMP_FIRST := 92.0
+const RAMP_HALF_WIDTH := 1.35
+const RAMP_LENGTH := 5.2
+const RAMP_HEIGHT := 0.95
 
 const VEHICLE_TABLE := [
+	{"kind": "hatchback", "weight": 26.0},
 	{"kind": "sedan", "weight": 24.0},
-	{"kind": "suv", "weight": 18.0},
-	{"kind": "hatchback", "weight": 14.0},
-	{"kind": "taxi", "weight": 10.0},
-	{"kind": "van", "weight": 10.0},
-	{"kind": "truck", "weight": 10.0},
-	{"kind": "delivery", "weight": 8.0},
-	{"kind": "police", "weight": 4.0},
-	{"kind": "ambulance", "weight": 3.0},
+	{"kind": "taxi", "weight": 14.0},
+	{"kind": "delivery", "weight": 12.0},
+	{"kind": "pickup", "weight": 10.0},
+	{"kind": "police", "weight": 5.0},
 ]
 
 var preset: Dictionary = Difficulty.get_preset("normal")
@@ -39,16 +40,14 @@ var total_recycled: int = 0
 
 var _rng := RandomNumberGenerator.new()
 var _pool: Dictionary = {}
-var _ramp_scene_path := "res://assets/models/kenney_racing_kit/roadRamp.glb"
-var _ramp_scene: PackedScene
+var _ramp_mesh: ArrayMesh
+var _ramp_top_mat: ShaderMaterial
+var _ramp_side_mat: StandardMaterial3D
 
 
 func _ready() -> void:
 	_rng.randomize()
-	if ResourceLoader.exists(_ramp_scene_path):
-		var res = load(_ramp_scene_path)
-		if res is PackedScene:
-			_ramp_scene = res
+	_build_ramp_assets()
 
 
 func configure(new_preset: Dictionary) -> void:
@@ -72,8 +71,8 @@ func maybe_spawn(distance: float, speed: float) -> void:
 	if distance < next_spawn or actors.size() >= MAX_ACTORS:
 		return
 	_spawn_group(distance)
-	var base := (21.0 if distance < 260.0 else 29.0) * float(preset.get("spawn_base", 1.0))
-	var spacing := maxf(11.0, base - speed * 0.2)
+	var base := (21.0 if distance < 260.0 else 27.0) * float(preset.get("spawn_base", 1.0))
+	var spacing := maxf(12.0, base - speed * 0.18)
 	next_spawn = distance + spacing * _rng.randf_range(0.88, 1.12)
 
 
@@ -171,24 +170,17 @@ func _spawn_ramp() -> void:
 	for actor in actors:
 		if int(actor["lane"]) == lane and float(actor["z"]) < -20.0:
 			return
-	var node: Node3D = null
-	if _ramp_scene != null:
-		node = _ramp_scene.instantiate() as Node3D
-		if node != null:
-			node.name = "Ramp"
-			node.scale = Vector3(4.5, 5.5, 6.0)
-			add_child(node)
-	if node == null:
-		return
+	var node := _make_ramp_node()
 	var x := lane_center(lane)
 	node.position = Vector3(x, 0.0, SPAWN_Z)
+	add_child(node)
 	actors.append({
 		"node": node,
 		"lane": lane,
 		"x": x,
 		"z": SPAWN_Z,
 		"kind": "ramp",
-		"hit_hw": LANE_WIDTH * 0.5,
+		"hit_hw": LANE_WIDTH * 0.55,
 		"scored": false,
 	})
 	total_spawned += 1
@@ -203,7 +195,7 @@ func _pick_kind() -> String:
 		roll -= float(entry["weight"])
 		if roll <= 0.0:
 			return String(entry["kind"])
-	return "sedan"
+	return "hatchback"
 
 
 func _acquire(kind: String) -> Node3D:
@@ -239,3 +231,88 @@ func _shuffle(arr: Array[int]) -> void:
 		var tmp := arr[i]
 		arr[i] = arr[j]
 		arr[j] = tmp
+
+
+# ---------------------------------------------------------------- 절차 점프대
+
+func _build_ramp_assets() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hw := RAMP_HALF_WIDTH
+	var hz := RAMP_LENGTH * 0.5
+	var h := RAMP_HEIGHT
+	# 상판(경사면) — UV.y: 가까운 쪽 0 → 먼 쪽 1
+	var p0 := Vector3(-hw, 0.0, hz)
+	var p1 := Vector3(hw, 0.0, hz)
+	var p2 := Vector3(hw, h, -hz)
+	var p3 := Vector3(-hw, h, -hz)
+	var n_top := Vector3(0.0, hz, h).normalized()
+	_add_quad(st, p0, p1, p2, p3, n_top, Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1))
+	_ramp_mesh = st.commit()
+	# 옆면·뒷면(단색 주황)
+	var st2 := SurfaceTool.new()
+	st2.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var side_orange := Color(0.95, 0.42, 0.08)
+	var f0 := Vector3(-hw, 0.0, -hz)
+	var f1 := Vector3(hw, 0.0, -hz)
+	# 왼쪽 삼각형
+	_add_tri(st2, p0, f0, p3, Vector3(-1, 0, 0), side_orange)
+	# 오른쪽 삼각형
+	_add_tri(st2, p1, p2, f1, Vector3(1, 0, 0), side_orange)
+	# 뒤쪽 수직면
+	_add_quad(st2, f0, f1, p2, p3, Vector3(0, 0, -1), Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1))
+	st2.commit(_ramp_mesh)
+	_ramp_top_mat = ShaderMaterial.new()
+	_ramp_top_mat.shader = load("res://shaders/ramp_chevron.gdshader")
+	_ramp_mesh.surface_set_material(0, _ramp_top_mat)
+	_ramp_side_mat = StandardMaterial3D.new()
+	_ramp_side_mat.albedo_color = Color(0.95, 0.42, 0.08)
+	_ramp_side_mat.emission_enabled = true
+	_ramp_side_mat.emission = Color(1.0, 0.45, 0.08)
+	_ramp_side_mat.emission_energy_multiplier = 0.5
+	_ramp_side_mat.roughness = 0.45
+	_ramp_side_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_ramp_mesh.surface_set_material(1, _ramp_side_mat)
+
+
+func _make_ramp_node() -> Node3D:
+	var n := Node3D.new()
+	n.name = "Ramp"
+	var mi := MeshInstance3D.new()
+	# 상판(서피스 0)과 옆면(서피스 1)이 한 ArrayMesh 에 들어 있어 MeshInstance 하나로 그린다.
+	if _ramp_mesh == null:
+		_build_ramp_assets()
+	mi.mesh = _ramp_mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	n.add_child(mi)
+	return n
+
+
+func _add_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, ua: Vector2, ub: Vector2, uc: Vector2, ud: Vector2) -> void:
+	# a-b-c-d 반시계(위에서 볼 때) → 두 삼각형
+	st.set_normal(n)
+	st.set_uv(ua)
+	st.add_vertex(a)
+	st.set_normal(n)
+	st.set_uv(ub)
+	st.add_vertex(b)
+	st.set_normal(n)
+	st.set_uv(uc)
+	st.add_vertex(c)
+	st.set_normal(n)
+	st.set_uv(ua)
+	st.add_vertex(a)
+	st.set_normal(n)
+	st.set_uv(uc)
+	st.add_vertex(c)
+	st.set_normal(n)
+	st.set_uv(ud)
+	st.add_vertex(d)
+
+
+func _add_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color) -> void:
+	for v in [a, b, c]:
+		st.set_normal(n)
+		st.set_color(col)
+		st.set_uv(Vector2(0.5, 0.5))
+		st.add_vertex(v)
