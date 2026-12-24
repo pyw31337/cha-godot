@@ -44,6 +44,15 @@ jobs:
           java -version
           echo "ANDROID_HOME=$ANDROID_HOME"
 
+      # godot-ci 이미지의 템플릿·에디터 설정은 /root 아래에 있어서
+      # GitHub 컨테이너의 HOME(/github/home)으로 복사해야 한다.
+      - name: Copy Godot CI templates and editor settings into $HOME
+        run: |
+          mkdir -p "$HOME/.local/share/godot/export_templates" "$HOME/.config/godot"
+          cp -a /root/.local/share/godot/export_templates/. "$HOME/.local/share/godot/export_templates/" || find / -maxdepth 6 -type d -name export_templates 2>/dev/null
+          cp -a /root/.config/godot/editor_settings-4.4.tres "$HOME/.config/godot/editor_settings-4.4.tres" || find / -maxdepth 6 -type f -name 'editor_settings-4.4.tres' 2>/dev/null
+          ls -la "$HOME/.local/share/godot/export_templates/"
+
       - name: Import project (build .godot import cache)
         run: godot --headless --path . --import
 
@@ -81,5 +90,3 @@ jobs:
         with:
           files: build/*.apk
           generate_release_notes: true
-
-
