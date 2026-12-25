@@ -7,20 +7,20 @@
     "fuel80_death_rate_0": true
   },
   "balance_normal_B": {
-    "avg_best_combo": 4.44,
-    "avg_distance": 860.0,
-    "avg_duration": 32.0,
-    "avg_fever": 0.16,
-    "avg_gold": 20.3,
-    "avg_score": 21480.0,
-    "avg_sport_uses": 0.22,
-    "avg_tank_uses": 0.26,
-    "avg_top_stage": 4.44,
-    "crash_death_rate": 0.7,
-    "fuel_death_rate": 0.3,
-    "max_best_combo": 7.0,
+    "avg_best_combo": 4.76,
+    "avg_distance": 920.0,
+    "avg_duration": 33.0,
+    "avg_fever": 0.24,
+    "avg_gold": 20.0,
+    "avg_score": 23420.0,
+    "avg_sport_uses": 0.36,
+    "avg_tank_uses": 0.28,
+    "avg_top_stage": 4.74,
+    "crash_death_rate": 0.66,
+    "fuel_death_rate": 0.34,
+    "max_best_combo": 9.0,
     "rate_combo100": 0.0,
-    "rate_combo7": 0.14,
+    "rate_combo7": 0.12,
     "rate_death_high_fuel": 0.0,
     "rate_timeout": 0.0,
     "runs": 50.0
@@ -50,7 +50,7 @@
     "tri_budget_le_80k": true,
     "ui_no_overflow": true
   },
-  "generated_at": "2026-12-25T11:19:13",
+  "generated_at": "2026-12-25T12:24:47",
   "gv80": {
     "aabb_size": [
       2.36,
@@ -71,7 +71,6 @@
       "Grille",
       "GenesisLettering",
       "Gv80Badge",
-      "PlateTextRear",
       "PlateTextFront"
     ],
     "surfaces": 7,

@@ -79,6 +79,7 @@ func _run_resolution(w: int, h: int, tag: String) -> void:
 	await _shot_result(tag)
 	if mode == "full":
 		await _shot_special(tag)
+		await _shot_jump_over(tag)
 		await _shot_pause(tag)
 		await _shot_gv80_closeup(tag)
 	# 정리
@@ -380,3 +381,75 @@ func _shot_pause(tag: String) -> void:
 	rs._show_pause()
 	await _wait_frames(2)
 	await _capture("%s-10-pause" % tag)
+
+
+## 점프대 도약으로 앞차 지붕 위를 통과하는 순간 컷 (v1.0.1 판정 검수용)
+func _shot_jump_over(tag: String) -> void:
+	var rs: RaceScreen = app.get("current") as RaceScreen
+	if rs == null or rs.sim == null:
+		return
+	for c in rs._overlay_root.get_children():
+		c.queue_free()
+	rs.call("_restart_in_place")
+	rs.set_process(false)
+	rs.state = "play"
+	rs._countdown_step = 0
+	rs._count_label.modulate.a = 0.0
+	_bot_next = 0.0
+	_bot_steer_at = -1.0
+	_drive(rs, 2.4)
+	var sim: SimCore = rs.sim
+	# 기존 차량·램프 정리 후 같은 차로에 앞차 1대 + 램프 배치
+	for a in sim.actors:
+		if a.alive and (_is_vehicle(a.kind) or a.kind == "ramp" or a.kind == "ramp_roll"):
+			a.alive = false
+	var lane_x: float = float(sim.lane) * Road.LANE_W
+	var car := SimCore.Actor.new()
+	car.kind = "car"
+	car.lane = sim.lane
+	car.base_x = lane_x
+	car.x = lane_x
+	car.z = 21.0
+	_set_actor_dims(car, "car")
+	sim.actors.append(car)
+	var ramp := SimCore.Actor.new()
+	ramp.kind = "ramp"
+	ramp.lane = sim.lane
+	ramp.base_x = lane_x
+	ramp.x = lane_x
+	ramp.z = 1.6
+	ramp.half_w = 1.45
+	ramp.half_l = 2.2
+	sim.actors.append(ramp)
+	# 1) 발사 후 앞차 바로 위를 지나는 순간
+	var dt: float = 1.0 / 30.0
+	var over: bool = false
+	for i in 120:
+		rs.call("_process", dt)
+		if not sim.grounded and car.alive and car.z < 2.6 and car.z > 0.2:
+			break
+	print("JUMP_OVER frame: y=%.2f vy=%.2f car.z=%.2f" % [sim.y, sim.vy, car.z])
+	await _capture("%s-12-jump-over" % tag)
+	# 2) 앞차를 완전히 넘어 '에어 패스!' 보너스 이벤트가 실제로 뜼 순간
+	for i in 60:
+		rs.call("_process", dt)
+		for ev in sim.events:
+			if String(ev.get("type", "")) == "overhead":
+				over = true
+		if over:
+			break
+	print("JUMP_OVER pass frame: over=%s y=%.2f car.z=%.2f points=%d" % [str(over), sim.y, car.z, sim.points])
+	await _capture("%s-13-air-pass" % tag)
+
+
+func _set_actor_dims(a: SimCore.Actor, kind: String) -> void:
+	var dims: Dictionary = SimCore.VEHICLE_DIMS.get(kind, SimCore.VEHICLE_DIMS["car"])
+	a.real_w = float(dims["w"])
+	a.real_l = float(dims["l"])
+	a.height = float(dims["h"])
+	a.hit_half_w = a.real_w * 0.5 - SimCore.HIT_INSET_X
+	a.hit_half_l = a.real_l * 0.5 - SimCore.HIT_INSET_Z
+	a.clear_h = a.height - SimCore.ROOF_FORGIVE_Y
+	a.half_w = a.real_w * 0.5
+	a.half_l = a.real_l * 0.5
+	a.min_gap = absf(a.base_x - a.x)

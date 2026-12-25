@@ -25,6 +25,7 @@ godot --headless --path . --import
 godot --headless --path . --quit-after 120                          # 타이틀 스모크
 godot --headless --path . res://tools/smoke.tscn                    # 타이틀→주행→게임오버→재시작 흐름 스모크
 godot --headless --path . res://tools/verify_v1.tscn                # 구조 검수 → docs/verification-v1.json
+godot --headless --path . --script res://tools/test_jump_collision.gd   # 점프·점프대 3D 충돌 판정 검증 → docs/jump-collision-test.json
 godot --headless --path . --script res://tools/balance_sim.gd -- res://docs/balance-v1.json   # 150판 밸런스 시뮬
 godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 res://tools/screenshot_runner.tscn -- <out_dir> full   # 3해상도 스크린샷
 godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 res://tools/perf_probe.tscn   # 실렌더 프리미티브/드로우콜 실측
@@ -40,9 +41,9 @@ godot --headless --path . --export-debug "Android Debug" build/cha-godot-debug.a
 | 콤보 | 근접 추월(아슬아슬)만 콤보 적립 → 차차차→기똥차→기가차→슈퍼차→메가차→울트라차→하이퍼차→오메가차(8~9)→인피니티차(10~14)→갓차(15+) |
 | 콤보 게이트 | 콤보가 오를수록 유지 시간·근접 판정 폭이 좁아진다(3~4·5~6·7+ 구간) |
 | 피버 | 콤보 7(하이퍼차) 또는 게이지 100 → 6초 피버(점수 ×2 · BGM 크로스페이드 · 제로의 영역 네온 전환, 한 스트릭 1회) |
-| 충돌 | 내 차는 절대 구르지 않음(roll=0) · 급감속 · 카메라 쉐이크 · 콤보 0 `콤보 브레이크!` · 앞차만 공중 회전 비산 · 연료 피해 |
+| 충돌 | 내 차는 절대 구르지 않음(roll=0) · 급감속 · 카메라 쉐이크 · 콤보 0 `콤보 브레이크!` · 앞차만 공중 회전 비산 · 연료 피해 · 차종별 실측 3D 히트박스 + 지붕 높이 Y축 판정(공중 통과 / 지붕 착지 스매시 / 정면 추돌 / 옆 스침 분리) |
 | 아이템 | 탱크 변신(5초 · 쿨다운 45초 그리고 1000m · 민 차는 콤보 미적립 · 대포 자동 발사 + 도미노 비산), 스포츠카 변신(3.5초 · 쿨다운 20초) |
-| 점프대 | 3D 램프 2종(플랫 · 배럴롤) + 공중 묘기(배럴롤/플랫스핀/코크스크류 +400) |
+| 점프대 | 3D 램프 2종(플랫 · 배럴롤) + 공중 묘기(배럴롤/플랫스핀/코크스크류 +400) · 지붕 위 공중 통과 보너스 `에어 패스!`(램프)/`점프 오버!`(점프) +200 (콤보 미적립) |
 | 연료 | 속도에 비례해 소모 · 체크포인트 420m(+10%) · 연료 캔(+15%) · 0 이 되면 종료 |
 | 리더보드 | Cloudflare Worker `https://cha-leaderboard.pyw213.workers.dev` (GET/POST `/scores`) + 오프라인 로컬 기록 |
 | 설정 | 마스터/BGM/SFX/보이스 개별 볼륨 · 화면 흔들림 · 난이도 (user://settings.cfg) |

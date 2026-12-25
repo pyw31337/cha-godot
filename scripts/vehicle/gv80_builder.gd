@@ -336,9 +336,11 @@ static func _build_body_mesh() -> ArrayMesh:
 
 	var mesh := ArrayMesh.new()
 	MeshKit.commit(st_paint, mesh, Mats.toon(C_PAINT, 0.016, 0.75, 24.0, 0.22))
-	MeshKit.commit(st_glass, mesh, Mats.toon(C_GLASS, 0.0, 1.5, 55.0, 0.0, 0.04))
+	# 틴트 글래스: 스페큘러 밴드를 끈다(그림자 경계와 겹쳐 밝은 반점/그림자 아티팩트로 보이던 문제) — 매끈한 딥네이비 틴트
+	MeshKit.commit(st_glass, mesh, Mats.toon(C_GLASS, 0.0, 0.0, 30.0, 0.0, 0.04))
 	MeshKit.commit(st_chrome, mesh, Mats.toon(C_CHROME, 0.0, 1.2, 65.0, 0.15))
-	MeshKit.commit(st_dark, mesh, Mats.toon(C_DARK, 0.0, 0.35, 30.0))
+	# 다크 트림(범퍼·와이퍼·클래딩): 스페큘러 밴드가 뒷유리 테두리에서 흰 반점으로 튀던 문제 → 무광
+	MeshKit.commit(st_dark, mesh, Mats.toon(C_DARK, 0.0, 0.0, 30.0))
 	MeshKit.commit(st_lamp_f, mesh, Mats.emissive(C_LAMP_F, 2.2))
 	MeshKit.commit(st_lamp_r, mesh, Mats.emissive(C_LAMP_R, 2.0))
 	MeshKit.commit(st_detail, mesh, Mats.toon(Color.WHITE, 0.0, 0.0, 30.0, 0.0, 0.0, true))
@@ -785,6 +787,7 @@ static func build_full() -> Node3D:
 		lbl2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(lbl2)
 
+		# 후면 번호판 글자 (검은 GV80 배지 중복 제거 — 트렁크 배지는 우측 크롬 Gv80Badge 1개만)
 		var tm3 := TextMesh.new()
 		tm3.text = "GV80"
 		tm3.font = font
@@ -792,13 +795,6 @@ static func build_full() -> Node3D:
 		tm3.pixel_size = 0.0019
 		tm3.depth = 0.01
 		tm3.curve_step = 5.0
-		var lbl3 := MeshInstance3D.new()
-		lbl3.name = "PlateTextRear"
-		lbl3.mesh = tm3
-		lbl3.material_override = Mats.toon(Color(0.12, 0.14, 0.2))
-		lbl3.position = Vector3(0, 0.705, 2.492)
-		lbl3.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(lbl3)
 		var lbl4 := MeshInstance3D.new()
 		lbl4.name = "PlateTextFront"
 		lbl4.mesh = tm3
