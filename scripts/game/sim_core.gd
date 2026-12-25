@@ -26,6 +26,14 @@ class Actor:
 	var half_l: float = 2.15
 	var bob: float = 0.0
 	var base_x: float = 0.0
+	# ---- 3D 히트박스(실측 치수 기반) ----
+	var real_w: float = 1.82
+	var real_l: float = 4.30
+	var height: float = 1.53
+	var hit_half_w: float = 0.79
+	var hit_half_l: float = 1.87
+	var clear_h: float = 1.33
+	var over_air: bool = false
 
 
 signal _dummy
@@ -34,6 +42,32 @@ const GRAVITY := 27.0
 const JUMP_V := 10.4
 const PLAYER_HALF_W := 1.0
 const PLAYER_HALF_L := 2.5
+
+## ---- 3D 충돌 판정 상수 (v1.0.1) ----
+## 플레이어 GV80 실측 치수(m, gv80_builder 메시 기준)
+const PLAYER_W := 1.97
+const PLAYER_L := 4.94
+const PLAYER_H := 1.725
+## 차종별 실측 치수(m, traffic_factory 메시 기준): 폭 w · 길이 l · 지붕 높이 h
+const VEHICLE_DIMS := {
+	"car": {"w": 1.82, "l": 4.30, "h": 1.53},
+	"police": {"w": 1.82, "l": 4.30, "h": 1.68},
+	"van": {"w": 1.88, "l": 4.72, "h": 1.91},
+	"truck": {"w": 2.24, "l": 5.98, "h": 3.05},
+	"bus": {"w": 2.45, "l": 8.80, "h": 2.97},
+}
+## 공정 히트박스: 시각 메시보다 안쪽으로 축소(좌우 각 0.12m · 앞뒤 각 0.28m)
+const HIT_INSET_X := 0.12
+const HIT_INSET_Z := 0.28
+const PLAYER_HIT_HALF_W := 0.865   # PLAYER_W * 0.5 - HIT_INSET_X
+const PLAYER_HIT_HALF_L := 2.19    # PLAYER_L * 0.5 - HIT_INSET_Z
+## 지붕 통과 유예: 플레이어 바닥(y)이 (차고 - 0.20m) 이상이면 지붕 위 통과로 인정
+const ROOF_FORGIVE_Y := 0.20
+## 공중 통과(에어 패스 / 점프 오버) 보너스 — 콤보·피버 게이지는 적립하지 않는다
+const OVERHEAD_BONUS := 200
+## 램프 발사 수직 속도(웹 v6 원본 16.2/17.5 기준, 저속 체공 여유 보정) — 평지 체공 ~1.23s · 배럴롤 ~1.32s
+const RAMP_VY := 16.6
+const RAMP_ROLL_VY := 17.8
 
 var diff: Dictionary = {}
 var diff_id: String = "normal"
@@ -98,6 +132,7 @@ var spin_yaw: float = 0.0
 
 var jump_buffer: float = 0.0
 var coyote: float = 0.0
+var air_via_ramp: bool = false
 var lane_change_t: float = 99.0
 var pending_steer: int = 0
 var steer_buffer_t: float = 0.0
@@ -187,6 +222,7 @@ func reset() -> void:
 	spin_yaw = 0.0
 	jump_buffer = 0.0
 	coyote = 0.0
+	air_via_ramp = false
 	lane_change_t = 99.0
 	pending_steer = 0
 	steer_buffer_t = 0.0
@@ -243,6 +279,7 @@ func _do_jump() -> void:
 	grounded = false
 	coyote = 0.0
 	jump_buffer = 0.0
+	air_via_ramp = false
 	y = maxf(y, 0.02)
 	events.append({"type": "jump"})
 
@@ -449,7 +486,6 @@ func stage_pressure() -> float:
 
 func _update_actors(step_d: float, sub_dt: float) -> void:
 	var traffic_rel: float = float(diff["traffic_rel"]) * (1.0 - float(tuning["speed_pressure_max"]) * stage_pressure())
-	var pz_hit: float = PLAYER_HALF_L
 	var invincible_now: bool = tank_t > 0.0 or sport_t > 0.0 or boost > 0.0 or stunt != ""
 	for a in actors:
 		if not a.alive:
@@ -478,13 +514,30 @@ func _update_actors(step_d: float, sub_dt: float) -> void:
 				var gap_now: float = absf(a.base_x - x)
 				if gap_now < a.min_gap:
 					a.min_gap = gap_now
-			# 충돌 판정
-			if not a.scored and absf(a.z) < (pz_hit + a.half_l - 0.9) and absf(a.base_x - x) < (PLAYER_HALF_W + a.half_w - 0.42):
-				_handle_vehicle_contact(a, invincible_now)
+			var z_hit: float = PLAYER_HIT_HALF_L + a.hit_half_l
+			var exit_z: float = maxf(3.4, z_hit) + 0.05
+			# ---- 3D 접촉 판정: 정면 추돌 / 지붕 착지 스매시 / 공중 통과(오버헤드) / 옆 스침 ----
+			if not a.scored:
+				var contact: String = classify_contact(a)
+				if contact == "overhead":
+					# 공중에서 지붕 위 통과 중 — 충돌 아님. 무적/묘기 중에만 기존처럼 스매시
+					a.over_air = true
+					if tank_t > 0.0 or boost > 0.0 or sport_t > 0.0:
+						_handle_vehicle_contact(a, false)
+					elif stunt != "":
+						_handle_vehicle_contact(a, true)
+				elif contact == "roof":
+					# 지붕 위를 지나다 다시 내려앉음 → 점프 스매시
+					_handle_vehicle_contact(a, true)
+				elif contact == "crash":
+					_handle_vehicle_contact(a, false)
 				if status != "play":
 					return
+				if not a.scored and a.over_air and a.z < -z_hit:
+					# 지붕 위를 완전히 벗어나 통과 → 에어 패스 / 점프 오버 보너스
+					_judge_overhead_pass(a)
 			# 완전히 지나간 뒤: 근접 추월 / 추월 보상
-			if not a.scored and a.z < -3.4:
+			if not a.scored and a.z < -exit_z:
 				if invincible_now or (float(tuning["invincible_no_combo"]) and invincible_now):
 					a.scored = true
 					a.passed = true
@@ -512,8 +565,36 @@ func _update_actors(step_d: float, sub_dt: float) -> void:
 				a.alive = false
 
 
-func _handle_vehicle_contact(a: Actor, invincible_now: bool) -> void:
-	var need: float = 1.35 if (a.kind == "truck" or a.kind == "bus") else 1.15
+## 차량과의 3D 접촉을 XZ 히트박스(시각 메시보다 안쪽) + Y축 지붕 높이로 분류한다.
+##   "none"     — 히트박스 접촉 없음
+##   "graze"    — 시각 차폭만 스치는 옆 접촉(고체 히트박스는 비껴감) → 충돌 아님
+##   "overhead" — 공중에서 지붕 위 통과(y ≥ 차고 - 유예) → 충돌 아님
+##   "roof"     — 공중에서 내려앉아 지붕에 닿음 → 점프 스매시 (over_air 는 호출자가 세팅)
+##   "crash"    — 차고보다 낮은 높이로 차체에 정면 충돌
+func classify_contact(a: Actor) -> String:
+	if absf(a.z) >= PLAYER_HIT_HALF_L + a.hit_half_l:
+		return "none"
+	var dx: float = absf(a.base_x - x)
+	if dx < PLAYER_HIT_HALF_W + a.hit_half_w:
+		if y >= a.clear_h:
+			return "overhead"
+		return "roof" if a.over_air else "crash"
+	if dx < PLAYER_W * 0.5 + a.real_w * 0.5:
+		return "graze"
+	return "none"
+
+
+## 지붕 위를 공중으로 통과한 보너스 — 콤보·피버 게이지 적립 없음
+func _judge_overhead_pass(a: Actor) -> void:
+	a.scored = true
+	a.passed = true
+	passes += 1
+	points += OVERHEAD_BONUS
+	events.append({"type": "overhead", "kind": a.kind, "x": a.base_x - x, "z": a.z,
+		"via": "ramp" if air_via_ramp else "jump", "clear": y - a.clear_h})
+
+
+func _handle_vehicle_contact(a: Actor, overhead: bool) -> void:
 	var pts: int = 950 if (a.kind == "truck" or a.kind == "bus") else (750 if a.kind == "police" else 700)
 	if tank_t > 0.0:
 		a.scored = true
@@ -532,7 +613,8 @@ func _handle_vehicle_contact(a: Actor, invincible_now: bool) -> void:
 		points += pts
 		events.append({"type": "smash", "kind": "boost", "x": a.base_x - x, "z": a.z})
 		return
-	if y >= need:
+	if overhead:
+		# 공중에서 지붕으로 내려앉음 → 점프 스매시
 		a.scored = true
 		a.passed = true
 		_launch_actor(a, 0.7, false)
@@ -730,16 +812,17 @@ func _collect(a: Actor) -> void:
 
 func _launch_ramp(a: Actor) -> void:
 	var roll: bool = a.kind == "ramp_roll"
-	vy = 11.6 if roll else 10.9
+	vy = RAMP_ROLL_VY if roll else RAMP_VY
 	grounded = false
 	y = maxf(y, 0.05)
 	air_time = 0.0
+	air_via_ramp = true
 	points += 150
 	events.append({"type": "ramp", "roll": roll})
 	if roll:
 		stunt = "barrel"
 		stunt_t = 0.0
-		stunt_dur = 0.95
+		stunt_dur = maxf(0.95, 2.0 * vy / GRAVITY)
 		events.append({"type": "stunt_start", "kind": "barrel"})
 
 
@@ -788,6 +871,16 @@ func _game_over(reason: String) -> void:
 
 # ------------------------------------------------------------ 스폰
 
+## 램프가 앞에 있는 차로는 램프를 타기 전까지 새 차량을 스폰하지 않는다
+## (램프 착륙 지점에 차가 겹쳐 "뛰어넘은 뒤 추돌"이 나지 않게).
+func _ramp_reserved_lanes() -> Array[int]:
+	var out: Array[int] = []
+	for a in actors:
+		if a.alive and not a.scored and (a.kind == "ramp" or a.kind == "ramp_roll") and a.z > 38.0:
+			out.append(a.lane)
+	return out
+
+
 func _free_lanes() -> Array[int]:
 	var blocked := {}
 	for a in actors:
@@ -813,7 +906,11 @@ func _spawn_group() -> void:
 			max_block = 3
 		elif r < float(diff["triple_chance"]) + float(diff["double_chance"]):
 			max_block = 2
-	var lanes_pool: Array[int] = [-2, -1, 0, 1, 2]
+	var lanes_pool: Array[int] = []
+	var reserved: Array[int] = _ramp_reserved_lanes()
+	for l0 in range(Road.LANE_MIN, Road.LANE_MAX + 1):
+		if not reserved.has(l0):
+			lanes_pool.append(l0)
 	# 셔플
 	for i in range(lanes_pool.size() - 1, 0, -1):
 		var j: int = rng.randi_range(0, i)
@@ -870,6 +967,14 @@ func _spawn_vehicle(kind: String, lane_i: int, z: float) -> void:
 	a.z = z
 	a.color = rng.randi_range(0, 7)
 	a.variant = rng.randi_range(0, 2)
+	var dims: Dictionary = VEHICLE_DIMS.get(kind, VEHICLE_DIMS["car"])
+	a.real_w = float(dims["w"])
+	a.real_l = float(dims["l"])
+	a.height = float(dims["h"])
+	a.hit_half_w = a.real_w * 0.5 - HIT_INSET_X
+	a.hit_half_l = a.real_l * 0.5 - HIT_INSET_Z
+	a.clear_h = a.height - ROOF_FORGIVE_Y
+	# 반폭/반길이(봇 전방 예측·간격 계산용) — 종전 추정치 유지
 	match kind:
 		"truck", "bus":
 			a.half_w = 1.28

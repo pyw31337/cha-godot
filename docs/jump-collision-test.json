@@ -1,0 +1,294 @@
+{
+  "all_pass": true,
+  "checks": {
+    "adjacent_lane_no_crash_graze": true,
+    "classify_3tier": true,
+    "dims_and_fair_hitbox": true,
+    "ground_front_crash_100pct": true,
+    "jump_into_truck_bus_is_crash": true,
+    "jump_over_low_car_zero_crash": true,
+    "jump_overhead_bonus_fires": true,
+    "overhead_bonus_no_combo_inflation": true,
+    "ramp_actor_flow_zero_crash": true,
+    "ramp_clear_band_zero_crash": true,
+    "ramp_clear_band_zero_crash_dt30": true,
+    "ramp_lane_reserved_until_launch": true,
+    "ramp_overhead_bonus_fires": true,
+    "ramp_too_low_bumper_hit_is_crash": true
+  },
+  "classify": {
+    "adjacent_lane": "none",
+    "air_above": "overhead",
+    "air_to_roof": "roof",
+    "far": "none",
+    "ground_front": "crash",
+    "hit_edge": "crash",
+    "side_brush": "graze"
+  },
+  "dimensions": {
+    "bus": {
+      "clear_h": 2.77,
+      "h": 2.97,
+      "hit_half_l": 4.12,
+      "hit_half_w": 1.105,
+      "l": 8.8,
+      "w": 2.45
+    },
+    "car": {
+      "clear_h": 1.33,
+      "h": 1.53,
+      "hit_half_l": 1.87,
+      "hit_half_w": 0.79,
+      "l": 4.3,
+      "w": 1.82
+    },
+    "jump_apex": 2.0,
+    "player": {
+      "h": 1.725,
+      "hit_half_l": 2.19,
+      "hit_half_w": 0.865,
+      "l": 4.94,
+      "w": 1.97
+    },
+    "police": {
+      "clear_h": 1.48,
+      "h": 1.68,
+      "hit_half_l": 1.87,
+      "hit_half_w": 0.79,
+      "l": 4.3,
+      "w": 1.82
+    },
+    "ramp_apex": 5.1,
+    "truck": {
+      "clear_h": 2.85,
+      "h": 3.05,
+      "hit_half_l": 2.71,
+      "hit_half_w": 1.0,
+      "l": 5.98,
+      "w": 2.24
+    },
+    "van": {
+      "clear_h": 1.71,
+      "h": 1.91,
+      "hit_half_l": 2.08,
+      "hit_half_w": 0.82,
+      "l": 4.72,
+      "w": 1.88
+    }
+  },
+  "generated_at": "2026-12-25T12:24:46",
+  "ground_crash": {
+    "bus": {
+      "cases": 20,
+      "combo_reset": true,
+      "crash": 20,
+      "fuel_damage": true,
+      "hard_decel": true,
+      "rate": 1.0,
+      "roll_zero": true
+    },
+    "car": {
+      "cases": 20,
+      "combo_reset": true,
+      "crash": 20,
+      "fuel_damage": true,
+      "hard_decel": true,
+      "rate": 1.0,
+      "roll_zero": true
+    },
+    "police": {
+      "cases": 20,
+      "combo_reset": true,
+      "crash": 20,
+      "fuel_damage": true,
+      "hard_decel": true,
+      "rate": 1.0,
+      "roll_zero": true
+    },
+    "truck": {
+      "cases": 20,
+      "combo_reset": true,
+      "crash": 20,
+      "fuel_damage": true,
+      "hard_decel": true,
+      "rate": 1.0,
+      "roll_zero": true
+    },
+    "van": {
+      "cases": 20,
+      "combo_reset": true,
+      "crash": 20,
+      "fuel_damage": true,
+      "hard_decel": true,
+      "rate": 1.0,
+      "roll_zero": true
+    }
+  },
+  "jump_sweep": {
+    "dt": 0.0166666666666667,
+    "low_kinds_cases": 106,
+    "low_kinds_crash": 0,
+    "low_kinds_overhead": 106,
+    "per_kind": {
+      "bus": {
+        "crash": 12,
+        "expected": 12,
+        "too_high_crash_cases": 12
+      },
+      "car": {
+        "cases": 56,
+        "crash": 0,
+        "overhead": 56
+      },
+      "police": {
+        "cases": 40,
+        "crash": 0,
+        "overhead": 40
+      },
+      "truck": {
+        "crash": 12,
+        "expected": 12,
+        "too_high_crash_cases": 12
+      },
+      "van": {
+        "cases": 10,
+        "crash": 0,
+        "overhead": 10
+      }
+    }
+  },
+  "overhead_bonus": {
+    "bonus": 200,
+    "combo_after": 3,
+    "event": {
+      "clear": 0.343333333333334,
+      "kind": "car",
+      "type": "overhead",
+      "via": "jump",
+      "x": 0.0,
+      "z": -4.46694857140853
+    },
+    "fever_gauge_delta": 0.0,
+    "ramp_event": {
+      "clear": 3.68500000000001,
+      "kind": "car",
+      "type": "overhead",
+      "via": "ramp",
+      "x": 0.0,
+      "z": -4.11061722728271
+    }
+  },
+  "ramp_in_flow": {
+    "cases": 24,
+    "crash": 0,
+    "outcomes": {
+      "overhead": 21,
+      "smash": 3
+    }
+  },
+  "ramp_lane_reserve": {
+    "lane0_after_launch": 12,
+    "lane0_spawned_while_ramp_ahead": 0,
+    "other_lanes_spawned": 55
+  },
+  "ramp_sweep": {
+    "crash_in_clearable_band": 0,
+    "dt": 0.0166666666666667,
+    "dt30_crash_in_band": 0,
+    "overhead": 1145,
+    "per_kind": {
+      "bus": {
+        "cases": 154,
+        "crash_in_clearable_band": 0,
+        "overhead": 154,
+        "roof_smash": 0
+      },
+      "car": {
+        "cases": 283,
+        "crash_in_clearable_band": 0,
+        "overhead": 283,
+        "roof_smash": 0
+      },
+      "police": {
+        "cases": 274,
+        "crash_in_clearable_band": 0,
+        "overhead": 274,
+        "roof_smash": 0
+      },
+      "truck": {
+        "cases": 176,
+        "crash_in_clearable_band": 0,
+        "overhead": 176,
+        "roof_smash": 0
+      },
+      "van": {
+        "cases": 258,
+        "crash_in_clearable_band": 0,
+        "overhead": 258,
+        "roof_smash": 0
+      }
+    },
+    "roof_smash": 0,
+    "speeds": [
+      24.0,
+      27.0,
+      30.0,
+      34.0,
+      38.0,
+      42.0,
+      46.0,
+      50.0,
+      54.0,
+      56.0
+    ],
+    "too_close_crash": "6/6",
+    "total_cases": 1145
+  },
+  "side_graze": {
+    "brush_offset_1.75": "pass",
+    "cases": {
+      "bus_L": {
+        "cases": 3,
+        "crash": 0,
+        "graze": 3
+      },
+      "bus_R": {
+        "cases": 3,
+        "crash": 0,
+        "graze": 3
+      },
+      "car_L": {
+        "cases": 3,
+        "crash": 0,
+        "graze": 3
+      },
+      "car_R": {
+        "cases": 3,
+        "crash": 0,
+        "graze": 3
+      },
+      "truck_L": {
+        "cases": 3,
+        "crash": 0,
+        "graze": 3
+      },
+      "truck_R": {
+        "cases": 3,
+        "crash": 0,
+        "graze": 3
+      },
+      "van_L": {
+        "cases": 3,
+        "crash": 0,
+        "graze": 3
+      },
+      "van_R": {
+        "cases": 3,
+        "crash": 0,
+        "graze": 3
+      }
+    },
+    "lane_offset": 2.45
+  },
+  "version": "1.0.1"
+}

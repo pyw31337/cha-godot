@@ -899,6 +899,16 @@ func _handle_events() -> void:
 				AudioBusManager.play_sfx("explode", 1.05, 0.05)
 				_cam_punch = maxf(_cam_punch, 0.5)
 				_shake = maxf(_shake, 0.4)
+			"overhead":
+				# 공중 통과(지붕 위) — 점프 오버! / 에어 패스! 보너스 (콤보 미적립)
+				var xov: float = float(ev.get("x", 0.0))
+				var zov: float = float(ev.get("z", -2.0))
+				_burst(Road.point(sim.distance + zov, sim.x + xov, 1.2), 8, 5.0, 3.0, 0.35)
+				AudioBusManager.play_sfx("combo", 1.18, 0.04)
+				AudioBusManager.play_voice("good", 1.06)
+				var label_over: String = "에어 패스!" if String(ev.get("via", "jump")) == "ramp" else "점프 오버!"
+				_callout_text("%s +%d" % [label_over, SimCore.OVERHEAD_BONUS], Color(1.0, 0.92, 0.45), 0.95, 78)
+				_cam_punch = maxf(_cam_punch, 0.45)
 			"domino":
 				AudioBusManager.play_sfx("explode", 0.85)
 			"cannon":
