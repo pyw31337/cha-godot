@@ -1,170 +1,160 @@
 class_name Difficulty
 extends RefCounted
-## 차차차 v4 난이도 프리셋과 콤보 단계 팔레트.
-## 원본: pyw31337/cha src/game/difficulty.ts (값을 그대로 이식 — 웹·Godot 기록이 같은 잣대가 되도록).
+## 난이도 4단계 프리셋 + 콤보 단계(차차차 → … → 갓차) + 콤보 스킬 게이트/밸런스 튜닝 상수.
+## 밸런스 시뮬레이션(tools/balance_sim.gd)도 이 파일의 상수를 그대로 읽는다.
 
-const ORDER := ["easy", "normal", "hard", "hell"]
-const DEFAULT_ID := "normal"
+const ORDER: Array[String] = ["easy", "normal", "hard", "hell"]
 
-const LABELS := {
-	"easy": "쉬움",
-	"normal": "보통",
-	"hard": "어려움",
-	"hell": "지옥",
-}
-
-const EMOJIS := {
-	"easy": "🌴",
-	"normal": "🏁",
-	"hard": "🔥",
-	"hell": "💀",
-}
-
-const SHORTS := {
-	"easy": "여유로운 해안도로 · 콤보 3.6초",
-	"normal": "기본 난이도 · 콤보 2.3초",
-	"hard": "촘촘한 트래픽 · 콤보 1.7초",
-	"hell": "매드맥스 질주 · 콤보 1.25초",
-}
-
-## combo_time: 콤보 유지 시간(초)
-## graze_width: 아슬아슬 판정 바깥 창(배수, 낮을수록 엄격)
-## fuel_burn: 연료 소모 배수
-## lane_snap: 차선 이동 추종 계수
-## spawn_base: 차량 간격 배수(낮을수록 촘촘)
-## double_chance / triple_chance: 2·3대 그룹 확률
-## density_ramp: 2대 그룹이 나오기 시작하는 거리(km 단위 아님 — m 기준 진행도)
-## traffic_rel: 트래픽 상대 접근 속도
-## powerup_gap: 변신 아이템 간격 배수
-## crash_fuel: 충돌 연료 피해 배수
-## score_mult: 기록 배수(쉬운 난이도로 높은 점수 방지)
 const PRESETS := {
 	"easy": {
-		"id": "easy",
-		"label": "쉬움",
-		"combo_time": 3.6,
-		"graze_width": 1.02,
-		"fuel_burn": 0.88,
-		"lane_snap": 15.0,
-		"spawn_base": 1.14,
-		"double_chance": 0.34,
-		"triple_chance": 0.0,
-		"density_ramp": 1.5,
-		"traffic_rel": 1.0,
-		"powerup_gap": 0.82,
-		"crash_fuel": 0.78,
-		"score_mult": 0.8,
+		"label": "쉬움", "emoji": "🌴", "short": "여유로운 해안도로 · 콤보 3.6초", "color": "#3fcf6a",
+		"combo_time": 3.6, "graze_width": 1.02, "fuel_burn": 0.88, "lane_snap": 15.0,
+		"spawn_base": 1.16, "double_chance": 0.32, "triple_chance": 0.0, "density_ramp": 1.5,
+		"traffic_rel": 1.0, "powerup_gap": 0.82, "crash_fuel": 0.78, "score_mult": 0.8,
 	},
 	"normal": {
-		"id": "normal",
-		"label": "보통",
-		"combo_time": 2.3,
-		"graze_width": 0.84,
-		"fuel_burn": 1.12,
-		"lane_snap": 19.0,
-		"spawn_base": 0.9,
-		"double_chance": 0.8,
-		"triple_chance": 0.1,
-		"density_ramp": 0.82,
-		"traffic_rel": 0.93,
-		"powerup_gap": 1.02,
-		"crash_fuel": 1.0,
-		"score_mult": 1.0,
+		"label": "보통", "emoji": "🏁", "short": "기본 난이도 · 콤보 2.3초", "color": "#ffb21a",
+		"combo_time": 2.5, "graze_width": 0.90, "fuel_burn": 1.12, "lane_snap": 19.0,
+		"spawn_base": 1.04, "double_chance": 0.66, "triple_chance": 0.10, "density_ramp": 0.82,
+		"traffic_rel": 0.93, "powerup_gap": 1.02, "crash_fuel": 1.0, "score_mult": 1.0,
 	},
 	"hard": {
-		"id": "hard",
-		"label": "어려움",
-		"combo_time": 1.7,
-		"graze_width": 0.74,
-		"fuel_burn": 1.3,
-		"lane_snap": 21.0,
-		"spawn_base": 0.78,
-		"double_chance": 0.86,
-		"triple_chance": 0.3,
-		"density_ramp": 0.55,
-		"traffic_rel": 0.86,
-		"powerup_gap": 1.16,
-		"crash_fuel": 1.15,
-		"score_mult": 1.3,
+		"label": "어려움", "emoji": "🔥", "short": "촘촘한 트래픽 · 콤보 1.7초", "color": "#ff6a2a",
+		"combo_time": 1.7, "graze_width": 0.74, "fuel_burn": 1.30, "lane_snap": 21.0,
+		"spawn_base": 0.80, "double_chance": 0.86, "triple_chance": 0.30, "density_ramp": 0.55,
+		"traffic_rel": 0.86, "powerup_gap": 1.16, "crash_fuel": 1.15, "score_mult": 1.3,
 	},
 	"hell": {
-		"id": "hell",
-		"label": "지옥",
-		"combo_time": 1.25,
-		"graze_width": 0.66,
-		"fuel_burn": 1.55,
-		"lane_snap": 23.0,
-		"spawn_base": 0.66,
-		"double_chance": 0.8,
-		"triple_chance": 0.55,
-		"density_ramp": 0.35,
-		"traffic_rel": 0.78,
-		"powerup_gap": 1.3,
-		"crash_fuel": 1.3,
-		"score_mult": 1.7,
+		"label": "지옥", "emoji": "💀", "short": "매드맥스 질주 · 콤보 1.25초", "color": "#c43bff",
+		"combo_time": 1.25, "graze_width": 0.66, "fuel_burn": 1.55, "lane_snap": 23.0,
+		"spawn_base": 0.68, "double_chance": 0.80, "triple_chance": 0.52, "density_ramp": 0.35,
+		"traffic_rel": 0.78, "powerup_gap": 1.30, "crash_fuel": 1.30, "score_mult": 1.7,
 	},
 }
 
-## Stage 0(맑은 해안) → 7(하이퍼차 · 제로의 영역).
-const STAGE_PALETTE := [
-	{"stage": 0, "main": "7fdcff", "alt": "ffffff", "core": "ffffff", "label": "COAST"},
-	{"stage": 1, "main": "8dff3a", "alt": "d8ff4a", "core": "ffffff", "label": "차차차"},
-	{"stage": 2, "main": "b6ff2a", "alt": "5dff8a", "core": "ffffff", "label": "기똥차"},
-	{"stage": 3, "main": "25e6ff", "alt": "3f8dff", "core": "dffbff", "label": "기가차"},
-	{"stage": 4, "main": "c04bff", "alt": "ff3fd0", "core": "fff0ff", "label": "슈퍼차"},
-	{"stage": 5, "main": "ffb21a", "alt": "ff6a1a", "core": "fff6c8", "label": "메가차"},
-	{"stage": 6, "main": "ff2a1a", "alt": "ff7a1a", "core": "ffffff", "label": "울트라차"},
-	{"stage": 7, "main": "ff1a0a", "alt": "ffb21a", "core": "ffffff", "label": "하이퍼차"},
+## ---- 콤보 밸런스 튜닝 (150판 시뮬레이션의 단일 진실 원천) ----
+const TUNING := {
+	# 콤보 유지 시간 배수 [1~2, 3~4, 5~6, 7+]
+	"timer_mults": [1.0, 0.68, 0.45, 0.29],
+	"timer_floor": 0.45,
+	# 근접 추월 판정: grazeFactor * grazeWidth * comboScale * LANE_W
+	"graze_factor": 0.95,
+	"graze_combo_scale": [0.95, 0.88, 0.80, 0.72],
+	# 무적 변신/터보/공중 묘기 중에는 콤보가 오르지 않는다 (영구 무적 콤보 차단)
+	"invincible_no_combo": true,
+	"fever_arm": 7,            # 콤보 7(하이퍼차) 도달 시 피버 개방
+	"fever_gain_base": 6.0,    # 일반 추월로 차는 피버 게이지
+	"fever_gain_tight": 10.0,  # 아슬아슬 추월 가산
+	# 하드 밸런스: 탱크/스포츠/연료/점수 캡
+	"tank_gap_mult": 4.0,
+	"sport_gap_mult": 3.2,
+	"tank_cooldown_sec": 45.0,
+	"tank_cooldown_m": 1000.0,
+	"sport_cooldown_sec": 20.0,
+	"sport_cooldown_m": 450.0,
+	"tank_time": 5.0,
+	"sport_time": 3.5,
+	"checkpoint_gap": 420.0,
+	"checkpoint_fuel": 10.0,
+	"fuel_can_amount": 15.0,
+	"fuel_can_chance": 0.03,
+	"burn_base": 1.0,
+	"burn_speed": 0.022,
+	"crash_fuel_scale": 0.6,
+	"score_combo_cap": 8.0,
+	"score_fever_cap": 10.0,
+	"fever_score_mult": 2.0,
+	"fever_max_dur": 6.0,
+	"fever_one_per_streak": true,
+	"fever_speed_mult": 1.14,
+	"turbo_time": 3.2,
+	"turbo_speed_mult": 1.22,
+	"turbo_max": 3,
+	"wall_chance_max": 0.50,
+	"slalom_chance_max": 0.55,
+	"speed_pressure_max": 0.08,
+	"combo_7_cap_guard": 0.0,
+}
+
+const COMBO_NAMES := ["", "차차차!", "기똥차!", "기가차!", "슈퍼차!", "메가차!", "울트라차!", "하이퍼차!"]
+const STAGE_COLORS := [
+	"#7fdcff", "#8dff3a", "#b6ff2a", "#25e6ff", "#c04bff", "#ffb21a", "#ff2a1a", "#ff1a0a",
+	"#b026ff", "#ffd24a", "#ff2a4a",
 ]
 
-## v4: 7단계 콤보 등급 외침 — index = min(7, combo)
-const COMBO_NAMES := ["", "차차차!", "기똥차!", "기가차!", "슈퍼차!", "메가차!", "울트라차!", "하이퍼차!"]
 
-const STAGE_RAIL_LABELS := ["", "차차차", "기똥차", "기가차", "슈퍼차", "메가차", "울트라차", "하이퍼차"]
-
-
-static func is_valid(id: String) -> bool:
-	return PRESETS.has(id)
-
-
-static func get_preset(id: String) -> Dictionary:
+static func preset(id: String) -> Dictionary:
 	if PRESETS.has(id):
 		return PRESETS[id]
-	return PRESETS[DEFAULT_ID]
-
-
-static func label_of(id: String) -> String:
-	return LABELS.get(id, LABELS[DEFAULT_ID])
-
-
-static func short_of(id: String) -> String:
-	return SHORTS.get(id, SHORTS[DEFAULT_ID])
-
-
-static func stage_for_combo(combo: int) -> int:
-	return clampi(combo, 0, 7)
-
-
-static func combo_grade(combo: int) -> int:
-	return clampi(combo, 0, 7)
+	return PRESETS["normal"]
 
 
 static func combo_name(combo: int) -> String:
-	return COMBO_NAMES[clampi(combo, 0, 7)]
+	if combo <= 0:
+		return ""
+	if combo <= 7:
+		return COMBO_NAMES[combo]
+	if combo <= 9:
+		return "오메가차!"
+	if combo <= 14:
+		return "인피니티차!"
+	return "갓차!"
 
 
-static func stage_palette(stage: int) -> Dictionary:
-	var s := clampi(stage, 0, 7)
-	var src: Dictionary = STAGE_PALETTE[s]
-	return {
-		"stage": s,
-		"main": Color(src["main"]),
-		"alt": Color(src["alt"]),
-		"core": Color(src["core"]),
-		"label": src["label"],
-	}
+static func stage_for_combo(combo: int) -> int:
+	## 0 = 평온, 1..7 = 차차차..하이퍼차, 8 = 오메가(8~9), 10 = 인피니티(10~14), 15 = 갓차(15+)
+	if combo <= 0:
+		return 0
+	if combo <= 7:
+		return combo
+	if combo <= 9:
+		return 8
+	if combo <= 14:
+		return 10
+	return 15
 
 
-static func stage_rail_text(stage: int, combo: int) -> String:
-	var s := clampi(stage, 0, 7)
-	return "FEVER ×%d   COMBO ×%d   %s!" % [combo, combo, String(STAGE_RAIL_LABELS[s]).to_upper()]
+static func normalize_stage(stage: int) -> int:
+	if stage <= 0:
+		return 0
+	if stage <= 7:
+		return stage
+	if stage <= 9:
+		return 8
+	if stage <= 14:
+		return 10
+	return 15
+
+
+static func stage_color(stage: int) -> Color:
+	var s := normalize_stage(stage)
+	match s:
+		0: return Color("#7fdcff")
+		8: return Color("#b026ff")
+		10: return Color("#ffd24a")
+		15: return Color("#ff2a4a")
+		_: return Color(STAGE_COLORS[s])
+
+
+static func combo_bracket(combo: int) -> int:
+	if combo <= 2:
+		return 0
+	if combo <= 4:
+		return 1
+	if combo <= 6:
+		return 2
+	return 3
+
+
+static func combo_timer_for(combo: int, base: float) -> float:
+	var c: int = maxi(1, combo)
+	var mult: float = float(TUNING["timer_mults"][combo_bracket(c)])
+	return maxf(float(TUNING["timer_floor"]), base * mult)
+
+
+static func is_milestone(combo: int) -> bool:
+	return combo == 8 or combo == 10 or combo == 12 or combo == 15 or (combo > 15 and combo % 5 == 0)
+
+
+static func speed_kmh(speed_ms: float) -> float:
+	return speed_ms * 3.6

@@ -1,71 +1,73 @@
-# 박서준 차차차 — Godot 4 Android 네이티브
+# 박서준 차차차 — Godot 4 Android 네이티브 (v1.0 파이널 · 백지 전면 리빌드)
 
-아들 박서준을 위한 3D 해안도로 레이싱 게임 **「박서준 차차차」 차세대 버전**의 Godot 4 · Android APK 네이티브 프로젝트입니다.
-기존 웹 버전(`pyw31337/cha`)은 건드리지 않고, 그 게임의 규칙·수치·보이스를 Godot 4 로 옮겨 와 안드로이드에서 바로 달릴 수 있는 APK 를 만드는 것이 목표입니다.
+아들 박서준을 위한 3D 카툰 해안도로 레이싱 **「박서준 차차차」** 의 Godot 4 · Android APK 네이티브 **v1.0 파이널** 버전입니다.
+v0.2.0(고폴리 PBR)을 전면 폐기하고 **밝고 쨍한 OG급 카툰 셀셰이딩 3D 아케이드**로 백지부터 다시 만들었습니다.
 
-- **비용 $0**: Godot 4(MIT) + CC0 에셋(tevy.dev · Poly Haven · mint.gg) + OFL 폰트만 사용합니다. 상용 게임·타사 저작권 리소스는 복제하지 않습니다.
-- **대상 기기**: Galaxy Z Fold 2(펼침 ≈5:4 · 접힘 ≈20:9) / Galaxy Tab S7(16:10) / 일반 안드로이드 폰(20:9).
-- **현재 상태**: **v0.2.0 고폴리 PBR + 커스텀 UI 전면 교체**(2026-12-25) — Release [v0.2.0-highpoly-pbr](https://github.com/pyw31337/cha-godot/releases/tag/v0.2.0-highpoly-pbr).
-  - Kenney 로우폴리 전면 폐기 → tevy.dev CC0 고폴리 PBR 차량·도로·도시·해안 + 절차 바다 셰이더.
-  - 주인공 화이트 SUV(44,388 tris, 펄 화이트 클리어코트, 두 줄 LED 헤드/리어램프) + 트래픽 6종(10.3k~15.4k tris).
-  - 가드레일 회전 버그 수정(도로 방향 평행·외측 ±7.695m·140섹션 검증).
-  - ACES Filmic + 노출 1.0 + Glow/Bloom + HDRI 스카이 반사 + HDRI 3밴드(낮→노을→야경).
-  - 타이틀: 실시간 3D 쇼케이스(노을 해안도로 질주) + 로고·난이도·`달려라!`·최고 기록만(개발 문구 0).
-  - 커스텀 UI 11종 + 생성 필/패널 4종, 내장 한글 폰트(Jua·나눔고딕), BGM 2곡 루프 + 피버 크로스페이드, 보이스 16종 유지.
-- **Godot 버전**: 4.4 (`barichello/godot-ci:4.4` 이미지와 짝). Mobile/Vulkan 렌더러, `arm64-v8a`, MSAA 3D 2x.
+- **100% 오리지널 코드·절차적 3D 메쉬** — 상용 게임·타사 리소스 복제 없음. 사운드 SFX 19종도 `tools/gen_sfx.py`(numpy 합성)로 직접 생성.
+- **비용 $0** — Godot 4.4(MIT) · OFL 폰트(Jua·나눔고딕) · 자체 생성 SFX + 기존 제공 BGM 2곡·보이스 16종·UI 11종.
+- **대상 기기**: Galaxy Z Fold2(접힘 25:9 · 펼침 ~5:4) / Galaxy Tab S7(16:10) / 일반 안드로이드 폰(20:9).
+  세로(논리 폭 720)와 가로(논리 폭 1280) 모두에서 UI 가 세이프에어리어 안에 들어오도록 앵커·마진으로 구성했습니다.
+- **성능 예산**: DirectionalLight **1개**(그림자 포함) + 하늘/앰비언트, OmniLight 0개, **프레임당 프리미티브 76~80k**(그림자·외곽선 패스·UI 포함 실측, 1280×800), 드로우콜 ~290.
+- **하드 밸런스**: `tools/balance_sim.gd` 150판(보통·평균 유저 봇 50판 × 3봇) — 평균 최고콤보 4.44 · 7콤보 14% · 100콤보+ 0% · 연료 80%+ 사망 0% → 전 항목 통과(`docs/balance-v1.json`).
 
 ## 실행
 
-1. Godot 4.4 에디터로 이 폴더의 `project.godot` 을 엽니다.
-2. 첫 실행 시 에셋 임포트를 기다린 뒤 ▶(F5) — 메인 씬은 `scenes/title.tscn`.
-3. 키보드: ←/→ 또는 A/D 차선 이동, ↑/W/Space 점프, ↓/S/Shift 터보, Esc/P 일시정지. 터치: 좌하단 터보·◀, 우하단 점프·▶.
+1. Godot 4.4 에디터로 이 폴더의 `project.godot` 을 엽니다 (첫 실행 시 임포트 대기).
+2. ▶(F5) — 메인 씬 `scenes/app.tscn` (타이틀 → 주행).
+3. 조작
+   - 터치: 좌하단 **터보(위)·◀(아래)**, 우하단 **점프(위)·▶(아래)** + 스와이프(←→ 차로, ↑ 점프, ↓ 터보)
+   - 키보드: ←/→ 또는 A/D 차로 · ↑/W/Space 점프 · ↓/S/Shift 터보 · Esc/P 일시정지
 
-### CLI 검증·빌드(에디터 없이)
+### CLI 검증·빌드
 
 ```bash
-godot --headless --path . --import                       # 임포트
-godot --headless --path . --quit-after 90                 # 타이틀 스모크
-godot --headless --path . res://scenes/race.tscn --quit-after 240   # 주행 스모크
-godot --headless --path . --script res://tools/verify_v020.gd       # 수치 검수 → docs/verification-v0.2.0.json
+godot --headless --path . --import
+godot --headless --path . --quit-after 120                          # 타이틀 스모크
+godot --headless --path . res://tools/smoke.tscn                    # 타이틀→주행→게임오버→재시작 흐름 스모크
+godot --headless --path . res://tools/verify_v1.tscn                # 구조 검수 → docs/verification-v1.json
+godot --headless --path . --script res://tools/balance_sim.gd -- res://docs/balance-v1.json   # 150판 밸런스 시뮬
+godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 res://tools/screenshot_runner.tscn -- <out_dir> full   # 3해상도 스크린샷
+godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 res://tools/perf_probe.tscn   # 실렌더 프리미티브/드로우콜 실측
 godot --headless --path . --export-debug "Android Debug" build/cha-godot-debug.apk
 ```
 
-`tools/screenshot_runner.gd` 로 헤드리스 Wayland(cage headless + Mesa llvmpipe)에서 렌더 스크린샷을 캡처할 수 있습니다
-(`godot --rendering-method gl_compatibility --rendering-driver opengl3 --script res://tools/screenshot_runner.gd -- res://scenes/title.tscn out.png 2.2`).
+## 게임 규칙 요약 (v1.0)
 
-### GitHub Actions 로 무료 APK 빌드
-
-워크플로는 `.github/workflows/build-android.yml` 에 들어 있고, main 푸시·태그(`v*`)·수동 실행마다
-`barichello/godot-ci:4.4` 컨테이너에서 `--import` → 타이틀·주행 headless 스모크(SCRIPT ERROR 검출) → Android Debug APK 빌드 →
-아티팩트 업로드(태그 푸시면 GitHub Release 첨부)를 수행합니다.
-Release 서명 APK 는 Secrets `ANDROID_KEYSTORE_BASE64` · `ANDROID_KEYSTORE_USER` · `ANDROID_KEYSTORE_PASSWORD` 로 추가 빌드됩니다.
+| 요소 | 내용 |
+|---|---|
+| 도로 | 5차선 · 완만한 S커브 해안도로 · 4단계 난이도(쉬움/보통/어려움/지옥) |
+| 차량 | 화이트 제니시스 GV80(절차적 로프트 차체 · 크레스트 그릴 · 쿼드 램프 · 랩어라운드 두 줄 테일램프 · GENESIS 레터링 · 듀얼 5각 머플러 · 5스포크 휠) |
+| 콤보 | 근접 추월(아슬아슬)만 콤보 적립 → 차차차→기똥차→기가차→슈퍼차→메가차→울트라차→하이퍼차→오메가차(8~9)→인피니티차(10~14)→갓차(15+) |
+| 콤보 게이트 | 콤보가 오를수록 유지 시간·근접 판정 폭이 좁아진다(3~4·5~6·7+ 구간) |
+| 피버 | 콤보 7(하이퍼차) 또는 게이지 100 → 6초 피버(점수 ×2 · BGM 크로스페이드 · 제로의 영역 네온 전환, 한 스트릭 1회) |
+| 충돌 | 내 차는 절대 구르지 않음(roll=0) · 급감속 · 카메라 쉐이크 · 콤보 0 `콤보 브레이크!` · 앞차만 공중 회전 비산 · 연료 피해 |
+| 아이템 | 탱크 변신(5초 · 쿨다운 45초 그리고 1000m · 민 차는 콤보 미적립 · 대포 자동 발사 + 도미노 비산), 스포츠카 변신(3.5초 · 쿨다운 20초) |
+| 점프대 | 3D 램프 2종(플랫 · 배럴롤) + 공중 묘기(배럴롤/플랫스핀/코크스크류 +400) |
+| 연료 | 속도에 비례해 소모 · 체크포인트 420m(+10%) · 연료 캔(+15%) · 0 이 되면 종료 |
+| 리더보드 | Cloudflare Worker `https://cha-leaderboard.pyw213.workers.dev` (GET/POST `/scores`) + 오프라인 로컬 기록 |
+| 설정 | 마스터/BGM/SFX/보이스 개별 볼륨 · 화면 흔들림 · 난이도 (user://settings.cfg) |
 
 ## 폴더 구조
 
 ```
-project.godot            Godot 4.4 (0.2.0) · Mobile 렌더러 · autoload(SettingsStore, AudioBusManager)
-export_presets.cfg       Android Debug / Release (arm64-v8a, kr.pyw31337.chagodot, docs/*·tools/* 제외)
-scenes/                  title(Node3D) · race · hud · settings · leaderboard
+project.godot            Godot 4.4 · Mobile(Vulkan) 렌더러 · autoload(SettingsStore, AudioBusManager)
+export_presets.cfg       Android Debug/Release (arm64-v8a · kr.pyw31337.chagodot · v1.0.0 · docs/*,tools/* 제외)
+scenes/app.tscn          메인 씬 (App: 타이틀 ↔ 주행)
 scripts/
-  core/                  difficulty · combo_atmosphere · race_world · race_stage · settings_store · input_setup
-  vehicle/               vehicle_controller(주행 물리·바퀴 회전) · vehicle_factory(tevy GLB·재질·LED)
-  traffic/               traffic_spawner(차량 6종·판정·리사이클·절차 램프)
-  physics/               tank_domino(Phase 2 스캐폴드)
-  audio/                 audio_bus_manager(Master/BGM/SFX/Voice/Combo · BGM 2트랙 크로스페이드)
-  fx/                    speed_fx(카메라 FOV·흔들림)
-  net/                   leaderboard_client(cha-leaderboard Worker + 로컬 폴백)
-  ui/                    title_screen(3D 쇼케이스) · hud · settings_screen · leaderboard_screen · ui_theme
-shaders/                 ocean · ramp_chevron · neon_rail · toon_rim_optional
-tools/                   verify_v020.gd · screenshot_runner.gd (export 제외)
-assets/
-  models/tevy/           고폴리 CC0 GLB 21종 (차량 7 · 도로/도시/해안 12 · 야자수 2)
-  textures/polyhaven/    1K PBR(asphalt_02·precast_stone_paving·coast_sand_01·concrete_floor_worn_001)
-  hdri/                  낮·노을·야경 HDRI 1K
-  ui/                    커스텀 UI 11종 + 생성 필/패널 4종 + 앱 아이콘
-  fonts/                 Jua-Regular · NanumGothic-Bold/Regular (OFL)
-  audio/bgm/             bgm-race.mp3 · bgm-fever.mp3
-  audio/voice/ (9)  audio/combo/ (7)   보이스 16종
-docs/                    ARCHITECTURE · RENDERING · ASSET_CATALOG · ROADMAP · verification-v0.2.0.json · licenses/
+  app.gd                 화면 전환 + 세로/가로 논리 해상도(720/1280) 적응
+  core/                  road(도로 곡선 수학) · difficulty(4단계·콤보·밸런스 상수) · settings_store · mats · mesh_kit
+  game/sim_core.gd       게임 규칙 단일 엔진 (실플레이·밸런스 시뮬 공용)
+  world/world_builder.gd 밝은 카툰 월드(하늘·바다·모래·도로 타일·가드레일·건물·야자수·구름·산·네온 레일)
+  vehicle/               gv80_builder(주인공) · traffic_factory(트래픽 5종·탱크·스포츠카·아이템·램프)
+  race/race_screen.gd    주행 화면(카메라·HUD·이펙트·이벤트·일시정지·결과)
+  title/title_screen.gd  타이틀 3D 쇼케이스 + 난이도/달려라
+  ui/                    ui_kit(폰트·버튼·패널) · overlays(설정·리더보드)
+  audio/audio_manager.gd BGM 2트랙 크로스페이드 · SFX 풀 · 보이스/콤보 보이스 · 볼륨
+  net/leaderboard_client.gd
+shaders/                 toon · outline · building · road · ocean · sky · neon · halo · spark · ramp · grille
+tools/                   screenshot_runner · verify_v1 · perf_probe · smoke · balance_sim · gen_sfx.py (export 제외)
+assets/                  audio(bgm·voice·combo·sfx) · fonts(Jua·나눔고딕) · ui(커스텀 11종 + 앱 아이콘)
+docs/                    ARCHITECTURE · RENDERING · BALANCE · verification-v1.json · perf-v1.json · balance-v1.json · licenses/
 ```
 
-자세한 내용: `docs/ARCHITECTURE.md`, `docs/RENDERING.md`, `docs/ASSET_CATALOG.md`, `docs/ROADMAP.md`, `docs/licenses/README.md`.
+자세한 내용: `docs/ARCHITECTURE.md`, `docs/RENDERING.md`, `docs/BALANCE.md`, `docs/licenses/README.md`.

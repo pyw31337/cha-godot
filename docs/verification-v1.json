@@ -1,0 +1,243 @@
+{
+  "all_ok": true,
+  "balance_checks": {
+    "avg_best_combo_2.5_6.0": true,
+    "combo100_rate_0": true,
+    "combo7_rate_10_25": true,
+    "fuel80_death_rate_0": true
+  },
+  "balance_normal_B": {
+    "avg_best_combo": 4.44,
+    "avg_distance": 860.0,
+    "avg_duration": 32.0,
+    "avg_fever": 0.16,
+    "avg_gold": 20.3,
+    "avg_score": 21480.0,
+    "avg_sport_uses": 0.22,
+    "avg_tank_uses": 0.26,
+    "avg_top_stage": 4.44,
+    "crash_death_rate": 0.7,
+    "fuel_death_rate": 0.3,
+    "max_best_combo": 7.0,
+    "rate_combo100": 0.0,
+    "rate_combo7": 0.14,
+    "rate_death_high_fuel": 0.0,
+    "rate_timeout": 0.0,
+    "runs": 50.0
+  },
+  "budget": {
+    "budget": 80000,
+    "estimate_total": 34968,
+    "gv80_with_wheels": 10168,
+    "items": 1072,
+    "scenery_all_pools": 10160,
+    "tiles_visible_11": 9416,
+    "traffic_worst_10": 4152
+  },
+  "checks": {
+    "balance_all_pass": true,
+    "gv80_dims_ok": true,
+    "gv80_grille_node": true,
+    "gv80_lamp_glow": true,
+    "gv80_lettering": true,
+    "gv80_quad_wheels": true,
+    "lights_only_sun": true,
+    "no_omni_lights": true,
+    "road_curved": true,
+    "three_resolutions": true,
+    "tile_9_surfaces": true,
+    "traffic_kinds_5": true,
+    "tri_budget_le_80k": true,
+    "ui_no_overflow": true
+  },
+  "generated_at": "2026-12-25T11:19:13",
+  "gv80": {
+    "aabb_size": [
+      2.36,
+      1.89,
+      5.1
+    ],
+    "nodes": [
+      "Body",
+      "WheelFL",
+      "WheelFR",
+      "WheelRL",
+      "WheelRR",
+      "HeadGlowL",
+      "HeadGlowR",
+      "TailGlowC",
+      "BoostFlameL",
+      "BoostFlameR",
+      "Grille",
+      "GenesisLettering",
+      "Gv80Badge",
+      "PlateTextRear",
+      "PlateTextFront"
+    ],
+    "surfaces": 7,
+    "tris": 7480,
+    "wheels": 4
+  },
+  "meshes": {
+    "coin": 120,
+    "fuel": 72,
+    "rampFlat": 8,
+    "rampRoll": 56,
+    "rampSport": 36,
+    "rampTank": 36,
+    "sport": 420,
+    "tank": 688,
+    "traffic_bus": 348,
+    "traffic_car": 432,
+    "traffic_police": 492,
+    "traffic_truck": 432,
+    "traffic_van": 348
+  },
+  "road_tile": {
+    "count": 12,
+    "length": 30.0,
+    "surfaces": [
+      {
+        "shader": "road.gdshader",
+        "surface": 0,
+        "tris": 24
+      },
+      {
+        "shader": "toon.gdshader",
+        "surface": 1,
+        "tris": 112
+      },
+      {
+        "shader": "toon.gdshader",
+        "surface": 2,
+        "tris": 48
+      },
+      {
+        "shader": "toon.gdshader",
+        "surface": 3,
+        "tris": 96
+      },
+      {
+        "shader": "toon.gdshader",
+        "surface": 4,
+        "tris": 84
+      },
+      {
+        "shader": "toon.gdshader",
+        "surface": 5,
+        "tris": 192
+      },
+      {
+        "shader": "toon.gdshader",
+        "surface": 6,
+        "tris": 180
+      },
+      {
+        "shader": "ocean.gdshader",
+        "surface": 7,
+        "tris": 72
+      },
+      {
+        "shader": "neon.gdshader",
+        "surface": 8,
+        "tris": 48
+      }
+    ],
+    "tris": 856
+  },
+  "scenery_pools": [
+    {
+      "count": 9,
+      "gap": 66.0,
+      "total": 2304,
+      "tris_each": 256
+    },
+    {
+      "count": 30,
+      "gap": 13.0,
+      "total": 360,
+      "tris_each": 12
+    },
+    {
+      "count": 9,
+      "gap": 52.0,
+      "total": 108,
+      "tris_each": 12
+    },
+    {
+      "count": 14,
+      "gap": 19.0,
+      "total": 2156,
+      "tris_each": 154
+    },
+    {
+      "count": 13,
+      "gap": 20.0,
+      "total": 2262,
+      "tris_each": 174
+    },
+    {
+      "count": 10,
+      "gap": 28.0,
+      "total": 280,
+      "tris_each": 28
+    },
+    {
+      "count": 5,
+      "gap": 52.0,
+      "total": 770,
+      "tris_each": 154
+    },
+    {
+      "count": 3,
+      "gap": 140.0,
+      "total": 378,
+      "tris_each": 126
+    },
+    {
+      "count": 4,
+      "gap": 240.0,
+      "total": 840,
+      "tris_each": 210
+    },
+    {
+      "count": 6,
+      "gap": 80.0,
+      "total": 126,
+      "tris_each": 21
+    },
+    {
+      "count": 12,
+      "gap": 31.0,
+      "total": 576,
+      "tris_each": 48
+    }
+  ],
+  "ui_probe": {
+    "all_ok": true,
+    "cases": [
+      {
+        "logical": [
+          1280.0,
+          800.0
+        ],
+        "ok": true
+      },
+      {
+        "logical": [
+          1280.0,
+          1067.0
+        ],
+        "ok": true
+      },
+      {
+        "logical": [
+          720.0,
+          1600.0
+        ],
+        "ok": true
+      }
+    ]
+  },
+  "version": "1.0.0"
+}

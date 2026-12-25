@@ -1,0 +1,12 @@
+{
+  "actors": 67,
+  "budget_primitives": 80000,
+  "distance": 351.0,
+  "draw_calls_in_frame": 291,
+  "objects_in_frame": 342,
+  "ok": true,
+  "primitives_in_frame": 76352,
+  "primitives_no_shadow": 60768,
+  "renderer": "gl_compatibility (llvmpipe, 검수용)",
+  "resolution": "1280x800"
+}

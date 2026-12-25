@@ -1,45 +1,55 @@
 shader_type spatial;
-render_mode specular_schlick_ggx, cull_back, depth_draw_opaque;
-// ocean — 해안도로 옆 바다. 파도 높낮이를 해석적 사인 합으로 계산해 노멀을 만들고,
-// HDRI 하늘 반사를 프레넬로 얹는다(노을·야경에서 수면에 태양/네온이 번짐).
+render_mode unshaded, cull_disabled;
+// 카툰 바다 — 밝은 청록 그라데이션 + 흐르는 흰 물결 밴드 + 해안선 거품 + 반짝임.
+// UV.x = 해안에서 먼 쪽까지의 거리(0 = 모래 경계, 1 = 먼 바다), 위치는 로컬 미터.
 
-uniform vec4 deep_color : source_color = vec4(0.008, 0.04, 0.11, 1.0);
-uniform vec4 shallow_color : source_color = vec4(0.02, 0.17, 0.32, 1.0);
-uniform vec4 horizon_tint : source_color = vec4(0.72, 0.80, 0.95, 1.0);
-uniform float wave_scale = 0.11;
-uniform float wave_speed = 0.9;
-uniform float wave_strength = 3.2;
-uniform float fresnel_power = 3.2;
-uniform float fresnel_glow = 0.55;
+uniform vec4 shallow_color : source_color = vec4(0.24, 0.86, 0.95, 1.0);
+uniform vec4 mid_color : source_color = vec4(0.09, 0.62, 0.94, 1.0);
+uniform vec4 deep_color : source_color = vec4(0.04, 0.36, 0.82, 1.0);
+uniform vec4 foam_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform vec4 neon_tint : source_color = vec4(0.55, 0.25, 1.0, 1.0);
+uniform float fever_mix = 0.0;
+uniform float wave_speed = 1.4;
+uniform float fog_start = 160.0;
+uniform float fog_end = 420.0;
+uniform vec4 fog_color : source_color = vec4(0.72, 0.90, 1.0, 1.0);
 
-varying vec3 world_pos;
-
-float wave_h(vec2 p, float t) {
-	float h = sin(p.x * 1.0 + t * 0.9) * 0.5;
-	h += sin(p.y * 0.83 - t * 0.7) * 0.42;
-	h += sin((p.x + p.y) * 1.9 + t * 1.4) * 0.22;
-	h += sin((p.x - p.y * 1.3) * 3.1 - t * 1.9) * 0.12;
-	return h;
-}
+varying vec3 v_world;
+varying vec2 v_uv;
 
 void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_uv = UV;
 }
 
 void fragment() {
-	vec2 p = world_pos.xz * wave_scale;
 	float t = TIME * wave_speed;
-	float e = 0.06;
-	float h = wave_h(p, t);
-	float hx = wave_h(p + vec2(e, 0.0), t);
-	float hz = wave_h(p + vec2(0.0, e), t);
-	vec3 n = normalize(vec3((h - hx) * wave_strength, 1.0, (h - hz) * wave_strength));
-	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), fresnel_power);
-	float crest = clamp(h * 0.35 + 0.5, 0.0, 1.0);
-	ALBEDO = mix(deep_color.rgb, shallow_color.rgb, crest);
-	ROUGHNESS = 0.07;
-	METALLIC = 0.0;
-	SPECULAR = 0.65;
-	EMISSION = horizon_tint.rgb * fres * fresnel_glow + horizon_tint.rgb * 0.03 * crest;
+	// 해안에서 멀어질수록 짙어지는 3밴드
+	float d = clamp(v_uv.x, 0.0, 1.0);
+	vec3 col = mix(shallow_color.rgb, mid_color.rgb, smoothstep(0.02, 0.35, d));
+	col = mix(col, deep_color.rgb, smoothstep(0.30, 0.85, d));
+	// 흐르는 물결 밴드 (z 흐름 + 사인)
+	float w1 = sin(v_world.z * 0.30 + t * 2.0 + sin(v_world.x * 0.12 + t * 0.6) * 1.6);
+	float band1 = smoothstep(0.80, 0.90, w1);
+	float w2 = sin(v_world.z * 0.52 - t * 1.4 + 1.7 + sin(v_world.x * 0.18) * 1.2);
+	float band2 = smoothstep(0.90, 0.96, w2) * 0.6;
+	col = mix(col, foam_color.rgb, band1 * 0.75 * smoothstep(0.0, 0.5, d) * (1.0 - 0.5 * d));
+	col = mix(col, foam_color.rgb, band2 * smoothstep(0.05, 0.5, d));
+	// 해안선 거품 (모래에 닿는 2겹 물결)
+	float shore = sin(v_world.z * 0.55 + t * 2.4) * 0.035;
+	float foam_edge = 1.0 - smoothstep(0.02 + shore, 0.075 + shore, d);
+	foam_edge = max(foam_edge, (1.0 - smoothstep(0.10 + shore, 0.16 + shore, d)) * 0.5);
+	col = mix(col, foam_color.rgb, foam_edge);
+	// 반짝임 별
+	float spark = step(0.995, fract(sin(dot(floor(v_world.xz * 0.5) + floor(t * 1.5), vec2(12.9898, 78.233))) * 43758.5453));
+	spark *= step(0.4, d) * (0.5 + 0.5 * sin(t * 5.0 + v_world.z));
+	col += vec3(1.0) * spark * 0.8;
+	// 제로의 영역: 보랏빛 네온 바다
+	vec3 fever_col = mix(vec3(0.10, 0.06, 0.34), vec3(0.35, 0.12, 0.72), smoothstep(0.0, 0.7, d));
+	fever_col = mix(fever_col, neon_tint.rgb, band1 * 0.55);
+	col = mix(col, fever_col, fever_mix * 0.85);
+	float dist = length(v_world - CAMERA_POSITION_WORLD);
+	float fogf = smoothstep(fog_start, fog_end, dist);
+	col = mix(col, fog_color.rgb, fogf * 0.92);
+	ALBEDO = col;
 }
