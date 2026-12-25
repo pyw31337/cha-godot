@@ -1,44 +1,36 @@
-# 렌더링 방침 — v0.2.0 고폴리 PBR · ACES · Glow
+# 렌더링 — 밝고 쨍한 카툰 셀셰이딩 (v1.0)
 
-## 1. 파이프라인 한 장 요약
+## 방향
+- **절대 어둡거나 탁하지 않게**: 선명한 파란 낮 하늘 → 밝은 수평선, 흰/크림 구름, 청록 바다 + 흰 물결·거품, 따스한 모래, 청회색 아스팔트 + 노란/흰 차선, 빨강/흰 연석, 흰 가드레일, 파스텔 건물(창문 그리드).
+- **커스텀 toon 셰이더**(`shaders/toon.gdshader`): `light()` 를 직접 작성해 N·L 을 3밴드(0.30/0.20/0.16)로 계단화 + 2단 스페큘러 밴드 + 림. GL Compatibility(검수)와 Mobile/Vulkan(실기기)에서 동일하게 동작.
+- **외곽선**(`shaders/outline.gdshader`): 인버티드 헐 `next_pass` — 주인공 GV80(paint 1.6cm)·소품(트리/야자수/구름/건물 등)에 적용, 트래픽은 트라이 예산을 위해 생략.
+- **조명**: DirectionalLight **1개**(그림자 ORTHOGONAL 52m) + `Environment` 앰비언트(0.38) + 하늘 셰이더. OmniLight/SpotLight 0개.
+- **안개**: depth fog(밀도 0.0016) + 도로/바다 셰이더 자체 원거리 페이드 → 팝인 없이 스르륵 사라짐.
+- **글로우**: 환경 Glow 대신 가산(blend_add) 할로 빌보드(헤드/테일램프)·네온 레일·스파크 → 과노출 없이 선명.
 
-| 층 | 선택 | 설정 위치 |
+## 분위기 전환 (제로의 영역 / 네온 피버)
+`WorldBuilder.apply_mood(fever_mix, stage, t)` 가 1프레임에 모든 재질을 보간:
+| 대상 | 낮 | 제로/피버 |
 |---|---|---|
-| 렌더러 | Mobile / Vulkan, MSAA 3D 2x, debanding on, anisotropic 2x | `project.godot [rendering]` |
-| 톤맵 | **ACES Filmic** (`TONE_MAPPER_ACES`), 노출 1.0(주행) / 0.96(타이틀), contrast 1.12~1.14 · saturation 1.16~1.2 | `race_world.gd:_build_environment`, `title_screen.gd:_build_world` |
-| 하늘 | `PanoramaSkyMaterial` + Poly Haven HDRI 1K, radiance 128 · `PROCESS_MODE_INCREMENTAL`, `background_energy_multiplier` 0.95(낮) / 0.42(노을) / 0.62(야경) | `ComboAtmosphere`, `title_screen.gd` |
-| 주변광·반사 | `ambient_light_source = AMBIENT_SOURCE_SKY`, `reflected_light_source = REFLECTION_SOURCE_SKY` — 하늘 HDRI 가 주변광과 차체 클리어코트 반사를 만든다 | `race_world.gd`, `title_screen.gd` |
-| 주광 | `DirectionalLight3D`(그림자 2분할·110m·blur 1.4) — 낮 1.55 · 노을 0.95 · 야경 0.4 | `ComboAtmosphere._apply` |
-| 안개 | 깊이 안개(지수), 낮 0.0011 → 야경 0.012, `fog_sky_affect 0.12`, `fog_aerial_perspective 0.3` — **과노출 화이트아웃 제거** | `ComboAtmosphere` |
-| Glow/Bloom | additive, `glow_hdr_threshold 0.95`, `glow_hdr_scale 2.0`, intensity 0.55→1.35, bloom 0.06→0.25 | `RaceWorld`, `ComboAtmosphere` |
-| 재질 | `StandardMaterial3D` PBR(알베도 sRGB + OpenGL 노멀 + ARM ORM) + 차체 clearcoat`(1.0/0.03)` | `race_stage.gd:_make_pbr_material`, `vehicle_factory.gd:_tuned_material` |
-| 바다 | `shaders/ocean.gdshader` — 해석적 파도 노멀 + 프레넬 하늘 반사, 스페큘러 0.65 | 왼쪽 해변 |
-| 발광 | 차량 램프(LED 8스트립 + 램프 재질 energy 6~9), 건물 창문·네온·간판·가로등(단계별 ×0.75→×2.6) | `vehicle_factory.gd`, `RaceStage.set_emissive_boost` |
+| 하늘 셰이더 | zenith #1A73F2 → horizon #CCF0FF | 짙은 남보라 zenith + 단계 색상(보라→핑크→오라클→골드→오로라) 수평선 + 별 |
+| 도로 | 청회색 아스팔트 | 짙은 남보라 + 네온 반사 결 |
+| 바다 | 청록 3밴드 + 흰 물결 | 보라 네온 바다 + 네온 물결 |
+| 건물 | 파스텔 외벽 + 파란 유리창 | 외벽 50% 어둡게 + 노란 불 켜진 창문 + 시안 네온 스트립 |
+| 네온 레일 | energy 0 | ±8.05m 2m 높이 리본, `neon.gdshader` 가산·흐르는 셰브런·펄스 |
+| 주광/앰비언트 | 0.96 / 0.38 | 0.80 / 0.40 + 단계 색 |
 
-## 2. 차량 재질 규칙 (`vehicle_factory.gd`)
+## 성능 예산 (Adreno 650 60fps 목표) — 실측 `docs/perf-v1.json`
+- 1280×800, 주행 14초(트래픽 최다 시점): **프리미티브 76,352 ≤ 80,000** (그림자 패스·외곽선 패스·UI 2D 포함한 `RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME`), 드로우콜 ~291, 오브젝트 ~342.
+- 그 내역(런타임 실측): 소품 풀 20.9k(외곽선 2패스 포함) · 주인공 20.1k→(레터링 경량화 후 ~14k) · 트래픽/아이템 ~10k · 타일 12장 + UI ~27k · 그림자 ~15~20k.
+- 정적 트라이(단일 패스) 추정: `docs/verification-v1.json` → `budget.estimate_total` ≈ 35k (건물/구름/야자수 풀은 MultiMesh 1 드로우콜).
+- 최적화: 구름 4-puff 저분할(256 tris), 나무 154 tris, 야자수 174 tris, 타일 9서피스(~0.9k tris), TextMesh `curve_step=5.0`, 휠 20분할, 트래픽 외곽선/그림자 생략, MSAA 3D 2x.
 
-- **`paint`**: 펄 화이트 `(0.93, 0.945, 0.965)` · `metallic 0.35` · `roughness 0.14` · `clearcoat_enabled` · `clearcoat 1.0` · `clearcoat_roughness 0.03` (HDRI 반사).
-- 트래픽 차량은 원래 색을 유지하되 `metallic ≥ 0.5`, `roughness 0.12~0.24`, `clearcoat 0.9` 로 반사 보강.
-- **`glass*`**: `(0.016, 0.024, 0.038)` α 0.82 · `metallic 0.25` · `roughness 0.04` · clearcoat 1.0 — 어두운 틴트 유리(임포터가 `KHR_materials_transmission` 을 옮기지 않아 코드에서 설정).
-- `light_front*` → 발광 `(0.82,0.92,1.0)` energy 7.5(히어로)/3.5, `light_rear*`·`lamp_red*` → `(1.0,0.07,0.04)` energy 6.0/3.2.
-- **히어로 두 줄 LED**: 프론트 좌우 각 2줄(총 4) + 리어 풀폭 2줄 + 코너 수직 2 = 8 스트립, 발광 energy 9/8. 헤드램프 `SpotLight3D` 2개(28m, 30°, energy 3.2).
-- 바퀴는 `wheel_FL/FR/RL/RR` 노드를 차체 가로축으로 회전(`VehicleFactory.spin_wheels`), 타이틀 쇼케이스에서도 회전.
+## GV80 (절차적 모델 — `gv80_builder.gd`)
+- 22개 스테이션 × 34점 링 곡면 로프트: 후드→A필러→루프(1.725m)→D필러→테일게이트→범퍼, 슈퍼엘립스 단면(a=pow(cos,0.6)).
+- 차체 7,480 tris · 7서피스(paint/glass/chrome/dark/lampF/lampR/detail) + 휠 4개(타이어·건메탈 5스포크·크롬 립·브레이크 디스크) = 10,696 tris.
+- 디테일: 크레스트 방패 그릴(다이아몬드 메쉬 셰이더+크롬 프레임), 쿼드 헤드램프 2줄×좌우(발광+할로), 랩어라운드 두 줄 테일램프(발광+할로), GENESIS 레터링·GV80 배지·번호판, 듀얼 5각 머플러 4개, 루프 레일·샤크핀·리어 스포일러·와이퍼, 크롬 벨트라인/창문 몰딩, 펜더 벤트, 도어 핸들, 미러, 블랙 클래딩·아치 립.
+- 휠 아치: 검은 라이너 디스크 + 흰 아치 립, 타이어 반경 0.40m(아치 0.487) — 렌더에서 틈/뜬 요소 0 확인.
 
-## 3. 콤보 단계와 환경 보간 (`ComboAtmosphere`)
-
-`darkMix = clamp((combo-2)/4)`, `zeroMix = clamp((combo-4)/2)`, `stage = min(7, combo)` 지수 평활(2.4).
-
-| stage | HDRI | 주변광 에너지 | 안개 밀도 | 노출 | Glow | 발광 부스트 |
-|---:|---|---:|---:|---:|---:|---:|
-| 0 | 낮 `syferfontein_18d_clear_puresky` | 0.45 | 0.0011 | 1.00 | 0.55 | ×0.75 |
-| 3 | 노을 `belfast_sunset_puresky` | ~0.42 | ~0.004 | ~0.97 | ~0.9 | ×1.5 |
-| 6~7 | 야경 `rooftop_night` | 0.16 | 0.012 | 1.05 | 1.35 | ×2.6 |
-
-- 네온 레일: 도로 외측 ±9.225m, 0.18×2.1×260m, `BLEND_MODE_ADD`, stage 1+ 표시(불투명도 0.45→1.0, 발광 0.35→2.2).
-- 타이틀 화면: 노을 HDRI 고정, 노출 0.96, Glow 0.72, 발광 부스트 ×1.6, 히어로 앞쪽 소프트 필 `OmniLight3D`(2.4, 15m)로 역광에서도 펄 화이트가 살도록.
-
-## 4. 검수 방법 (로컬)
-
-- 헤드리스: `godot --headless --path . --quit-after 90`(타이틀) / `res://scenes/race.tscn --quit-after 240` → SCRIPT ERROR 없음(CI 스모크와 동일).
-- 수치 검증: `godot --headless --path . --script res://tools/verify_v020.gd` → `docs/verification-v0.2.0.json`(모델별 tris/AABB, 가드레일 140섹션 회전·정렬, 무대 트라이앵글, 자산 존재).
-- 렌더 스크린샷: 헤드리스 Wayland(cage headless + Mesa llvmpipe) + `tools/screenshot_runner.gd`. 소프트웨어 Vulkan(Mobile) 렌더링은 되지만 **뷰포트 읽기(`get_image`)에서 lavapipe 가 SIGBUS 로 죽어** 스크린샷은 OpenGL Compatibility(llvmpipe) 로 찍었습니다. 따라서 clearcoat 반사·HDR 글로우 문턱 등 Mobile 전용 특징은 스크린샷에 일부만 반영됩니다.
+## 검수 도구
+- `tools/screenshot_runner.tscn` (cage headless + Mesa llvmpipe, `gl_compatibility`): SubViewport `own_world_3d` 로 3개 해상도(1280×800 · 1080×900 · 450×1000, 세로는 논리 720×1600)에서 실제 프레임을 캡처.
+- Vulkan(Mobile) 소프트웨어 렌더는 뷰포트 읽기에서 lavapipe SIGBUS 로 죽어 스크린샷은 Compatibility 로 찍었다. 셰이더 `light()` 를 직접 계산하고 Glow 를 쓰지 않아 두 렌더러의 차이가 작다.

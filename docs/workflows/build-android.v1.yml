@@ -1,0 +1,131 @@
+name: Build Android APK
+
+# 박서준 차차차 Godot 4 — 무료 GitHub Actions Android 빌드 (v1.0 파이널)
+# main / feat/v1-final-clean-slate 푸시·PR·v* 태그·수동 실행(Run workflow)에서 APK 를 만든다.
+#   - v* 태그를 푸시하면 APK 가 GitHub Release 에도 첨부된다.
+# 서명 Release APK(선택): 저장소 Secrets 에
+#   ANDROID_KEYSTORE_BASE64 (jks/keystore 를 base64 한 문자열)
+#   ANDROID_KEYSTORE_USER / ANDROID_KEYSTORE_PASSWORD
+# 를 넣으면 자동으로 함께 빌드한다. (Godot 4.2+ 가 읽는 GODOT_ANDROID_KEYSTORE_RELEASE_* 환경변수 사용)
+
+on:
+  push:
+    branches: [main, feat/v1-final-clean-slate]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    name: Android APK (arm64-v8a)
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4
+    env:
+      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_USR: ${{ secrets.ANDROID_KEYSTORE_USER }}
+      ANDROID_KEYSTORE_PSW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain versions
+        run: |
+          godot --version
+          java -version
+          echo "ANDROID_HOME=$ANDROID_HOME"
+
+      # godot-ci 이미지의 템플릿·에디터 설정은 /root 아래에 있어서
+      # GitHub 컨테이너의 HOME(/github/home)으로 복사해야 한다.
+      - name: Copy Godot CI templates and editor settings into $HOME
+        run: |
+          mkdir -p "$HOME/.local/share/godot/export_templates" "$HOME/.config/godot"
+          cp -a /root/.local/share/godot/export_templates/. "$HOME/.local/share/godot/export_templates/" || find / -maxdepth 6 -type d -name export_templates 2>/dev/null
+          cp -a /root/.config/godot/editor_settings-4.4.tres "$HOME/.config/godot/editor_settings-4.4.tres" || find / -maxdepth 6 -type f -name 'editor_settings-4.4.tres' 2>/dev/null
+          ls -la "$HOME/.local/share/godot/export_templates/"
+
+      - name: Import project (build .godot import cache)
+        run: godot --headless --path . --import
+
+      # 타이틀 씬 스모크: SCRIPT ERROR 가 있으면 실패
+      - name: Headless smoke test (title scene)
+        run: |
+          godot --headless --path . --quit-after 120 > /tmp/smoke_title.log 2>&1 || true
+          tail -n 15 /tmp/smoke_title.log
+          if grep -nE "SCRIPT ERROR|Failed to load script|Parse Error|Invalid access" /tmp/smoke_title.log; then
+            echo "::error::Script errors found in title smoke test"
+            exit 1
+          fi
+
+      # 타이틀 → 주행 → 게임오버 → 결과 → 재시작 → 타이틀 전체 흐름 스모크
+      - name: Headless gameplay smoke (title → race → over → restart)
+        run: |
+          godot --headless --path . res://tools/smoke.tscn > /tmp/smoke_flow.log 2>&1 || true
+          cat /tmp/smoke_flow.log
+          if ! grep -q "SMOKE ALL OK" /tmp/smoke_flow.log; then
+            echo "::error::Gameplay smoke failed"
+            exit 1
+          fi
+
+      # 구조 검수: 트라이 예산(≤80k) · GV80 구성 · 3해상도 UI · 밸런스 체크
+      - name: Structural verification (assets · budget · UI · balance)
+        run: |
+          godot --headless --path . res://tools/verify_v1.tscn > /tmp/verify.log 2>&1 || true
+          cat /tmp/verify.log
+          if ! grep -q "VERIFY all_ok=true" /tmp/verify.log; then
+            echo "::error::verify_v1 failed"
+            exit 1
+          fi
+
+      - name: Build Android Debug APK
+        run: |
+          mkdir -p build
+          godot --headless --path . --verbose --export-debug "Android Debug" build/cha-godot-debug.apk
+          ls -lh build
+
+      - name: Decode release keystore (optional)
+        if: env.ANDROID_KEYSTORE_B64 != ''
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE_B64" | base64 -d > /tmp/release.keystore
+          echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=/tmp/release.keystore" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=$ANDROID_KEYSTORE_USR" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$ANDROID_KEYSTORE_PSW" >> "$GITHUB_ENV"
+
+      - name: Build Android Release APK (optional)
+        if: env.ANDROID_KEYSTORE_B64 != ''
+        run: |
+          godot --headless --path . --verbose --export-release "Android Release" build/cha-godot-release.apk
+          ls -lh build
+
+      - name: Verify APK signature & checksum
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME" -name apksigner -type f 2>/dev/null | sort | tail -1)
+          for f in build/*.apk; do
+            echo "== $f"
+            sha256sum "$f" | tee "$f.sha256"
+            if [ -n "$APKSIGNER" ]; then "$APKSIGNER" verify --verbose "$f" | head -20; fi
+            unzip -l "$f" | head -25
+          done
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cha-godot-apk-${{ github.sha }}
+          path: build/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Attach APKs to GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/*.apk
+          generate_release_notes: true
